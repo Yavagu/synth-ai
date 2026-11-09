@@ -1,0 +1,39 @@
+# .NET build and publish outputs
+**/bin/
+**/obj/
+/publish/
+/publish-next/
+/artifacts/
+TestResults/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Editor and operating system files
+.vs/
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+Desktop.ini
+
+# Local settings, credentials, and application data
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.log
+logs/
+profiles/
+Chrome/
+node_modules/
