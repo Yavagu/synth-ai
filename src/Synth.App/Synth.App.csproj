@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Synth</AssemblyName>
+    <RootNamespace>Synth</RootNamespace>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <ApplicationIcon>../../assets/Synth.ico</ApplicationIcon>
+    <Product>Synth</Product>
+    <AssemblyTitle>Synth</AssemblyTitle>
+    <Description>AI desktop assistant with screen capture, web modes, and Voiceline dictation.</Description>
+    <PublishTrimmed>false</PublishTrimmed>
+    <DefaultItemExcludes>$(DefaultItemExcludes);publish/**;artifacts/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Synth.Core/Synth.Core.csproj" />
+    <Resource Include="../../assets/Synth.ico" Link="Assets/Synth.ico" />
+    <Content Include="../../assets/**/*" LinkBase="assets" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../extension/**/*" LinkBase="extension" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../LICENSE;../../NOTICE.md;../../THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <PackageReference Include="Markdig" Version="0.41.3" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+    <PackageReference Include="Whisper.net" Version="1.9.1" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
+    <PackageReference Include="Whisper.net.Runtime.NoAvx" Version="1.9.1" />
+  </ItemGroup>
+  <Target Name="SelectWindowsWhisperRuntimes" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <None Remove="@(None)" Condition="$([System.String]::Copy('%(None.TargetPath)').StartsWith('runtimes/')) And !$([System.String]::Copy('%(None.TargetPath)').Contains('/win-x64/'))" />
+    </ItemGroup>
+  </Target>
+  <Target Name="CopyNativeHostToOutput" AfterTargets="Build">
+    <MSBuild Projects="../Synth.NativeHost/Synth.NativeHost.csproj" Targets="Build"
+             Properties="Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(SelfContained)">
+      <Output TaskParameter="TargetOutputs" ItemName="_NativeHostTarget" />
+    </MSBuild>
+    <PropertyGroup>
+      <_NativeHostDir>@(_NativeHostTarget->'%(RootDir)%(Directory)')</_NativeHostDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_NativeHostFiles Include="$(_NativeHostDir)/Synth.NativeHost.*" />
+    </ItemGroup>
+    <Error Condition="'@(_NativeHostTarget)' == '' Or !Exists('$(_NativeHostDir)/Synth.NativeHost.runtimeconfig.json') Or !Exists('$(_NativeHostDir)/Synth.NativeHost.exe')"
+           Text="Synth native host build did not produce the expected executable and runtime configuration." />
+    <Copy SourceFiles="@(_NativeHostFiles)" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyNativeHostToPublish" AfterTargets="Publish">
+    <MSBuild Projects="../Synth.NativeHost/Synth.NativeHost.csproj" Targets="Publish" Properties="Configuration=$(Configuration);Platform=$(Platform);PublishDir=$(PublishDir)" />
+  </Target>
+</Project>

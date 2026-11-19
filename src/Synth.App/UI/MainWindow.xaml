@@ -1,0 +1,234 @@
+﻿<ui:ShellWindow x:Class="Synth.UI.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="clr-namespace:Synth.UI"
+    xmlns:pet="clr-namespace:Synth.Pet" Title="Synth" Icon="/Assets/Synth.ico"
+    Width="1056" Height="680" MinWidth="440" MinHeight="420" WindowStartupLocation="CenterScreen"
+    Background="#191B1D" Foreground="#F2EEE8" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
+    UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" PreviewKeyDown="OnKey" SizeChanged="OnLayoutSizeChanged">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="46" ResizeBorderThickness="6" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
+  <Window.Resources>
+    <ResourceDictionary Source="Theme.xaml"/>
+  </Window.Resources>
+  <Grid>
+  <Grid x:Name="Layout">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="Auto"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+
+    <Border x:Name="Sidebar" Background="{StaticResource Rail}" Width="216" ClipToBounds="True" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+      <Grid Width="215" HorizontalAlignment="Left" Margin="0,0,0,10">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="54"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal" Margin="17,2,0,0">
+          <Image Source="/Assets/Synth.ico" Width="28" Height="28" RenderOptions.BitmapScalingMode="HighQuality"/>
+           <TextBlock Text="Synth" FontSize="17" FontFamily="{StaticResource HeadingFont}" FontWeight="SemiBold" Margin="9,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
+        <Button x:Name="NewButton" Grid.Row="1" Margin="13,8,13,15" Click="OnNew" Style="{StaticResource Primary}" HorizontalContentAlignment="Stretch" Height="37" ToolTip="New chat (Ctrl+N)">
+          <DockPanel>
+            <TextBlock Text="&#xE710;" Style="{StaticResource Symbol}" FontSize="14" Margin="0,0,9,0"/>
+            <TextBlock Text="Ctrl N" DockPanel.Dock="Right" FontSize="11" VerticalAlignment="Center" Opacity=".65"/>
+            <TextBlock Text="New chat"/>
+          </DockPanel>
+        </Button>
+        <DockPanel Grid.Row="2" Margin="19,0,12,5">
+          <Button x:Name="ClearButton" DockPanel.Dock="Right" Style="{StaticResource Icon}" Width="27" Height="27" FontSize="13"
+                  Content="&#xE74D;" Click="OnClear" ToolTip="Clear all chats" AutomationProperties.Name="Clear all chats"/>
+          <TextBlock Text="History" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Subtle}"/>
+        </DockPanel>
+        <Grid Grid.Row="3" Margin="8,0,2,2">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+              <StackPanel x:Name="HistoryRows"/>
+              <Button x:Name="MoreHistory" Content="Load more" Style="{StaticResource Ghost}" Click="OnMoreHistory" Visibility="Collapsed"/>
+            </StackPanel>
+          </ScrollViewer>
+          <StackPanel x:Name="EmptyHistory" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,5,28">
+            <TextBlock Text="&#xE81C;" Style="{StaticResource Symbol}" FontSize="20" Foreground="#737C80" Margin="0,0,0,8"/>
+            <TextBlock x:Name="HistoryHint" Style="{StaticResource Hint}" Text="No conversations yet" TextAlignment="Center" Foreground="{StaticResource Quiet}"/>
+          </StackPanel>
+        </Grid>
+        <StackPanel Grid.Row="4" Margin="10,0">
+          <Border Height="1" Background="#303236" Margin="5,6"/>
+          <Button x:Name="SetupButton" Style="{StaticResource Ghost}" Foreground="{StaticResource Accent}" Click="OnVoiceSetup" HorizontalContentAlignment="Left" Padding="10,8">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE896;" Style="{StaticResource Symbol}" Margin="0,0,11,0"/>
+              <TextBlock Text="Set up voice"/>
+            </StackPanel>
+          </Button>
+          <Button Style="{StaticResource Ghost}" HorizontalContentAlignment="Left" Click="OnAccountSetup" Padding="10,8">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE77B;" Style="{StaticResource Symbol}" Margin="0,0,11,0"/>
+              <TextBlock Text="Connect accounts"/>
+            </StackPanel>
+          </Button>
+          <Button Style="{StaticResource Ghost}" HorizontalContentAlignment="Left" Click="OnSettings" ToolTip="Settings (Ctrl+,)" Padding="10,8">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE713;" Style="{StaticResource Symbol}" Margin="0,0,11,0"/>
+              <TextBlock Text="Settings"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Column="1">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="52"/>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <DockPanel Margin="13,0,2,0">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,2,0,0" WindowChrome.IsHitTestVisibleInChrome="True">
+          <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="OnMinimize" AutomationProperties.Name="Minimize"/>
+          <Button x:Name="Maximize" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="OnMaximize" AutomationProperties.Name="Maximize or restore"/>
+          <Button Style="{StaticResource CaptionButton}" Content="&#xE8BB;" Click="OnClose" AutomationProperties.Name="Close"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" WindowChrome.IsHitTestVisibleInChrome="True">
+          <Button x:Name="HistoryToggle" Content="History" Style="{StaticResource Ghost}" ToolTip="Show or hide history" Click="OnToggleSidebar"
+                  Padding="7,5" Margin="0,8" AutomationProperties.Name="History"/>
+          <Button x:Name="CompactNew" Style="{StaticResource Icon}" Visibility="Collapsed" Width="28" Content="&#xE710;" Click="OnNew" ToolTip="New chat" AutomationProperties.Name="New chat"/>
+          <Button x:Name="CompactSettings" Style="{StaticResource Icon}" Visibility="Collapsed" Width="28" Content="&#xE713;" Click="OnSettings" ToolTip="Settings" AutomationProperties.Name="Settings"/>
+          <Border Width="1" Height="16" Background="{StaticResource Line}" Margin="7,0,6,0"/>
+          <Button x:Name="ModelButton" Click="OnModels" Style="{StaticResource Ghost}" Padding="9,6" Foreground="{StaticResource Ink}" ToolTip="Assistant and model">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock x:Name="ModelName" MaxWidth="242" TextTrimming="CharacterEllipsis" FontSize="14" FontWeight="SemiBold"/>
+              <TextBlock Text="&#xE70D;" FontSize="10" Style="{StaticResource Symbol}" Margin="9,1,0,0" Foreground="{StaticResource Subtle}"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+        <Grid/>
+      </DockPanel>
+      <Popup x:Name="ModelPopup" AllowsTransparency="True" StaysOpen="False" PlacementTarget="{Binding ElementName=ModelButton}" Placement="Bottom">
+        <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" Padding="10" Width="296">
+          <StackPanel>
+            <TextBox x:Name="ModelQuery" ToolTip="Filter models or type an ID and press Enter" TextChanged="OnModelQuery" KeyDown="OnModelKey"/>
+            <TextBlock x:Name="ModelHint" Style="{StaticResource Hint}" Margin="6,8"/>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="194"><StackPanel x:Name="ModelRows"/></ScrollViewer>
+            <Button Content="OmniRoute settings" Style="{StaticResource Ghost}" Foreground="{StaticResource Accent}" Click="OnSettings"/>
+          </StackPanel>
+        </Border>
+      </Popup>
+      <Grid Grid.Row="1" ClipToBounds="True">
+        <Grid x:Name="Welcome">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" VerticalAlignment="Center">
+            <StackPanel MaxWidth="660" Margin="26,12,26,15">
+              <pet:RabbitView x:Name="Mascot" Width="76" Height="76" HorizontalAlignment="Left"/>
+              <TextBlock x:Name="WelcomeHeading" Text="What are we looking at?" FontSize="29" FontFamily="{StaticResource HeadingFont}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,16"/>
+              <Border x:Name="ShortcutHint" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,8">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0">
+                    <TextBlock Text="Hold" Foreground="{StaticResource Subtle}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                    <StackPanel x:Name="Keycaps" Orientation="Horizontal" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <TextBlock Text="Ask about the active window" Foreground="{StaticResource Ink}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </DockPanel>
+              </Border>
+              <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+                <Button x:Name="CaptureButton" Style="{StaticResource Ghost}" Click="OnCapture" HorizontalContentAlignment="Stretch" Padding="0,8">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="Ctrl+Alt+S" FontFamily="Consolas" Margin="12,0,0,0"/>
+                    <TextBlock Text="Select part of the screen" TextWrapping="Wrap" Foreground="{StaticResource Ink}"/>
+                  </DockPanel>
+                </Button>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+        <ScrollViewer x:Name="ChatScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed" ScrollChanged="OnChatScroll">
+          <StackPanel Margin="26,6,26,15" MaxWidth="660">
+            <Button x:Name="Older" Content="Earlier messages" Visibility="Collapsed" HorizontalAlignment="Center" Click="OnOlder" Style="{StaticResource Ghost}"/>
+            <StackPanel x:Name="Messages"/>
+          </StackPanel>
+        </ScrollViewer>
+        <Button x:Name="JumpLatest" Content="Jump to latest" Visibility="Collapsed" HorizontalAlignment="Right"
+                VerticalAlignment="Bottom" Margin="0,0,26,10" Click="OnJumpLatest"/>
+      </Grid>
+
+      <Grid Grid.Row="2" Margin="26,4,26,14" MaxWidth="660">
+        <Border x:Name="ComposerFrame" Background="{StaticResource Panel}" CornerRadius="7" BorderThickness="1" BorderBrush="{StaticResource Line}" Padding="10,10,10,9">
+          <StackPanel>
+            <StackPanel x:Name="AttachmentRow" Visibility="Collapsed" Orientation="Horizontal" Margin="5,1,0,7">
+              <Image x:Name="DraftImage" Height="49" MaxWidth="92" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+              <Button Style="{StaticResource Icon}" Width="24" Height="24" FontSize="11" Margin="4,0" Content="&#xE8BB;" Click="OnRemoveAttachment" ToolTip="Remove image" AutomationProperties.Name="Remove image"/>
+            </StackPanel>
+            <Grid Margin="6,1,6,7">
+              <TextBox x:Name="Draft" Background="Transparent" BorderThickness="0" Padding="0,1" FontSize="14"
+                       AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MaxHeight="94" MinHeight="24"
+                       MaxLength="24000" PreviewKeyDown="OnDraftKey" TextChanged="OnDraftChanged" AutomationProperties.Name="Message"/>
+                <TextBlock x:Name="DraftHint" Text="Write a message…" Margin="2,1" FontSize="14" IsHitTestVisible="False" Foreground="{StaticResource Subtle}"/>
+            </Grid>
+            <DockPanel>
+              <Button x:Name="Send" DockPanel.Dock="Right" Style="{StaticResource Icon}" Background="{StaticResource Accent}" Foreground="{StaticResource Dark}"
+                      Content="&#xE74A;" FontWeight="SemiBold" Width="35" Height="34" Click="OnSend" ToolTip="Send (Enter)" AutomationProperties.Name="Send or stop"/>
+              <Button x:Name="Mic" DockPanel.Dock="Right" Style="{StaticResource Icon}" Margin="0,0,7,0" Content="&#xE720;" Click="OnMic"
+                      ToolTip="Dictate into the composer" AutomationProperties.Name="Dictate"/>
+              <Button x:Name="Attach" Style="{StaticResource Icon}" Content="&#xE723;" ToolTip="Attach an image" Click="OnAttach" AutomationProperties.Name="Attach image"/>
+              <Button x:Name="Sound" Style="{StaticResource Icon}" Content="&#xE767;" Click="OnSound" AutomationProperties.Name="Toggle read aloud"/>
+               <TextBlock x:Name="Status" FontSize="12" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Margin="8,0" TextTrimming="CharacterEllipsis"
+                          AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <Button Grid.Row="1" x:Name="Notice" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="16,0,16,5"
+              Background="#33383C" BorderBrush="#565C60" Padding="12,8" Click="OnNotice" ToolTip="Dismiss">
+        <DockPanel>
+          <TextBlock Text="&#xE8BB;" Style="{StaticResource Symbol}" FontSize="10" DockPanel.Dock="Right" Margin="14,0,0,0"/>
+          <TextBlock x:Name="NoticeText" TextWrapping="Wrap"/>
+        </DockPanel>
+      </Button>
+    </Grid>
+  </Grid>
+  <Grid x:Name="SetupOverlay" Visibility="Collapsed" Background="#D3131516">
+    <Border MaxWidth="560" VerticalAlignment="Center"
+            Margin="18" Padding="22" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}"
+            BorderThickness="1" CornerRadius="8">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+        <TextBlock x:Name="SetupEyebrow" Text="WELCOME TO SYNTH" Foreground="{StaticResource Accent}"
+                   FontSize="11" FontWeight="SemiBold" Margin="0,0,0,10"/>
+        <TextBlock x:Name="SetupHeading" Text="Start setting up Synth" FontFamily="{StaticResource HeadingFont}"
+                   FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock x:Name="SetupDescription" Style="{StaticResource Hint}" FontSize="13"
+                   Margin="0,12,0,0" TextWrapping="Wrap"/>
+        <ui:SetupTutorial x:Name="SetupGuide" Visibility="Collapsed"/>
+        <StackPanel x:Name="SetupServiceActions" Visibility="Collapsed" Margin="0,12,0,0">
+          <DockPanel Margin="0,0,0,8">
+            <Button x:Name="SetupLogin" DockPanel.Dock="Right" Content="Sign in" Click="OnSetupLogin"/>
+            <TextBlock x:Name="SetupLoginLabel" Text="1. Sign in to ChatGPT" VerticalAlignment="Center"/>
+          </DockPanel>
+          <DockPanel>
+            <Button x:Name="SetupMic" DockPanel.Dock="Right" Content="Give permission" Click="OnSetupMic"/>
+            <TextBlock Text="2. Give microphone permission" VerticalAlignment="Center"/>
+          </DockPanel>
+        </StackPanel>
+        <Grid x:Name="SetupPathRow" Visibility="Collapsed" Margin="0,15,0,0">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBox x:Name="SetupPath" IsReadOnly="True" VerticalContentAlignment="Center"
+                   AutomationProperties.Name="Extension folder path"/>
+          <Button Grid.Column="1" Content="Copy" Margin="8,0,0,0" Click="OnSetupCopy" ToolTip="Copy extension folder path"/>
+        </Grid>
+        <CheckBox x:Name="SetupUseChatGpt" Visibility="Collapsed" Margin="0,14,0,0"
+                  Content="Use ChatGPT as Synth's assistant" IsChecked="True"/>
+        <TextBlock x:Name="SetupStatus" Foreground="{StaticResource Accent}" TextWrapping="Wrap" Margin="0,14,0,0" AutomationProperties.LiveSetting="Polite"/>
+        <WrapPanel Margin="0,20,0,0" HorizontalAlignment="Right">
+          <Button x:Name="SetupLater" Content="Set up later" Style="{StaticResource Ghost}" Click="OnSetupLater"/>
+          <Button x:Name="SetupSkipGemini" Visibility="Collapsed" Content="Skip Gemini"
+                  Style="{StaticResource Ghost}" Margin="8,0,0,0" Click="OnSkipGemini"/>
+          <Button x:Name="SetupOpenService" Visibility="Collapsed" Content="Open Chrome tab"
+                  Margin="0,0,8,0" Click="OnSetupOpenService"/>
+          <Button x:Name="SetupNext" Content="Start setup" Style="{StaticResource Primary}"
+                  Padding="18,9" Click="OnSetupNext"/>
+        </WrapPanel>
+      </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Grid>
+  </Grid>
+</ui:ShellWindow>
+
