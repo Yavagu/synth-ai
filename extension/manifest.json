@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Synth",
+  "version": "1.0.0",
+  "description": "Connect the dedicated ChatGPT and Gemini tabs to the Synth desktop assistant.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5utUUwVIzAMvdjWYntZl/auKf3/b6FdJBbUEhXzXKmjNBpW5KXSFie+fs4lCa+do0x/Ta6MZpX0k9bz2nqPzJhSBfp0Nlb7kXnQUssAJ4srK4AeuRM26UxAI8pAd24aAyjROSZeJyTd4deq3twllKRaefZl2TdRBdctsbsd0FLvIdKQ4KurvZgUBFHWQW9XDmCHI16sa/Z0LGxOTfbR3jhItmiQllg1esq7RyxlkXVz32OaJe2oey5tFJtyZQa6Dn35CzIUIf7etlSK3UAMh+cnCaCNNvCSvYrN6+OFRYZuJz6vmWHDYvrJu03dC/tesyMeVbGwdJ6xGvC4CRrlo3QIDAQAB",
+  "permissions": ["nativeMessaging"],
+  "host_permissions": ["https://chatgpt.com/*", "https://gemini.google.com/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://chatgpt.com/*"], "js": ["composer.js", "chatgpt.js"] },
+    { "matches": ["https://gemini.google.com/*"], "js": ["composer.js", "gemini.js"] }
+  ]
+}
