@@ -1,0 +1,118 @@
+<UserControl x:Class="Synth.UI.SetupTutorial"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsHitTestVisible="False" Height="150" Margin="0,12,0,0">
+  <UserControl.Resources>
+    <Storyboard x:Key="ExtensionAnimation" RepeatBehavior="Forever">
+      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ExtZoom" Storyboard.TargetProperty="ScaleX">
+        <LinearDoubleKeyFrame KeyTime="0:0:0" Value="1"/><LinearDoubleKeyFrame KeyTime="0:0:1.2" Value="1.35"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:2.5" Value="1.35"/><LinearDoubleKeyFrame KeyTime="0:0:3.4" Value="1.15"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:4.4" Value="1.15"/><LinearDoubleKeyFrame KeyTime="0:0:5" Value="1"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:9.5" Value="1"/>
+      </DoubleAnimationUsingKeyFrames>
+      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ExtZoom" Storyboard.TargetProperty="ScaleY">
+        <LinearDoubleKeyFrame KeyTime="0:0:0" Value="1"/><LinearDoubleKeyFrame KeyTime="0:0:1.2" Value="1.35"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:2.5" Value="1.35"/><LinearDoubleKeyFrame KeyTime="0:0:3.4" Value="1.15"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:4.4" Value="1.15"/><LinearDoubleKeyFrame KeyTime="0:0:5" Value="1"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:9.5" Value="1"/>
+      </DoubleAnimationUsingKeyFrames>
+      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ExtPan" Storyboard.TargetProperty="X">
+        <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0"/><LinearDoubleKeyFrame KeyTime="0:0:1.2" Value="-135"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:2.5" Value="-135"/><LinearDoubleKeyFrame KeyTime="0:0:3.4" Value="-4"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:4.4" Value="-4"/><LinearDoubleKeyFrame KeyTime="0:0:5" Value="0"/>
+      </DoubleAnimationUsingKeyFrames>
+      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ExtPan" Storyboard.TargetProperty="Y">
+        <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0"/><LinearDoubleKeyFrame KeyTime="0:0:1.2" Value="-13"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:2.5" Value="-13"/><LinearDoubleKeyFrame KeyTime="0:0:3.4" Value="-12"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:4.4" Value="-12"/><LinearDoubleKeyFrame KeyTime="0:0:5" Value="0"/>
+      </DoubleAnimationUsingKeyFrames>
+      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ExtCursor" Storyboard.TargetProperty="X">
+        <LinearDoubleKeyFrame KeyTime="0:0:0" Value="260"/><LinearDoubleKeyFrame KeyTime="0:0:1.5" Value="385"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:2.4" Value="385"/><LinearDoubleKeyFrame KeyTime="0:0:3.7" Value="58"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:4.6" Value="58"/><LinearDoubleKeyFrame KeyTime="0:0:5.8" Value="145"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:7.1" Value="145"/><LinearDoubleKeyFrame KeyTime="0:0:8.2" Value="342"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:9.5" Value="342"/>
+      </DoubleAnimationUsingKeyFrames>
+      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ExtCursor" Storyboard.TargetProperty="Y">
+        <LinearDoubleKeyFrame KeyTime="0:0:0" Value="135"/><LinearDoubleKeyFrame KeyTime="0:0:1.5" Value="46"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:2.4" Value="46"/><LinearDoubleKeyFrame KeyTime="0:0:3.7" Value="78"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:4.6" Value="78"/><LinearDoubleKeyFrame KeyTime="0:0:5.8" Value="119"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:7.1" Value="119"/><LinearDoubleKeyFrame KeyTime="0:0:8.2" Value="145"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:9.5" Value="145"/>
+      </DoubleAnimationUsingKeyFrames>
+      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="FolderMock" Storyboard.TargetProperty="Opacity">
+        <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="0"/><DiscreteDoubleKeyFrame KeyTime="0:0:5" Value="1"/>
+        <DiscreteDoubleKeyFrame KeyTime="0:0:9.4" Value="1"/><DiscreteDoubleKeyFrame KeyTime="0:0:9.5" Value="0"/>
+      </DoubleAnimationUsingKeyFrames>
+    </Storyboard>
+    <Storyboard x:Key="MicrophoneAnimation" RepeatBehavior="Forever">
+      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="MicCursor" Storyboard.TargetProperty="X">
+        <LinearDoubleKeyFrame KeyTime="0:0:0" Value="80"/><LinearDoubleKeyFrame KeyTime="0:0:1.8" Value="304"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:3" Value="304"/><LinearDoubleKeyFrame KeyTime="0:0:4.5" Value="304"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:5" Value="80"/>
+      </DoubleAnimationUsingKeyFrames>
+      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="MicCursor" Storyboard.TargetProperty="Y">
+        <LinearDoubleKeyFrame KeyTime="0:0:0" Value="130"/><LinearDoubleKeyFrame KeyTime="0:0:1.8" Value="99"/>
+        <LinearDoubleKeyFrame KeyTime="0:0:4.5" Value="99"/><LinearDoubleKeyFrame KeyTime="0:0:5" Value="130"/>
+      </DoubleAnimationUsingKeyFrames>
+      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="AllowHighlight" Storyboard.TargetProperty="Opacity">
+        <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="0"/><DiscreteDoubleKeyFrame KeyTime="0:0:1.9" Value=".25"/>
+        <DiscreteDoubleKeyFrame KeyTime="0:0:2.4" Value="0"/><DiscreteDoubleKeyFrame KeyTime="0:0:5" Value="0"/>
+      </DoubleAnimationUsingKeyFrames>
+    </Storyboard>
+  </UserControl.Resources>
+  <Border Background="#191B1D" BorderBrush="#424548" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+    <Viewbox Stretch="Uniform">
+      <Grid Width="430" Height="160" ClipToBounds="True">
+        <Canvas x:Name="ExtensionGuide" Width="430" Height="160" Background="#202124">
+          <Canvas.RenderTransform><TransformGroup><ScaleTransform x:Name="ExtZoom"/><TranslateTransform x:Name="ExtPan"/></TransformGroup></Canvas.RenderTransform>
+          <Rectangle Width="430" Height="28" Fill="#303134"/>
+          <Rectangle Canvas.Left="45" Canvas.Top="6" Width="265" Height="17" RadiusX="8" RadiusY="8" Fill="#202124"/>
+          <TextBlock Canvas.Left="58" Canvas.Top="8" Text="chrome://extensions" Foreground="#E8EAED" FontSize="8"/>
+          <TextBlock Canvas.Left="15" Canvas.Top="35" Text="Extensions" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
+          <TextBlock Canvas.Left="318" Canvas.Top="38" Text="Developer mode" Foreground="#E8EAED" FontSize="8"/>
+          <Border Canvas.Left="383" Canvas.Top="37" Width="27" Height="12" CornerRadius="6" Background="#8AB4F8"><Ellipse Width="9" Height="9" Fill="#184381" HorizontalAlignment="Right" Margin="0,0,2,0"/></Border>
+          <Border Canvas.Left="15" Canvas.Top="65" BorderBrush="#8AB4F8" BorderThickness="1" CornerRadius="10" Padding="7,3">
+            <TextBlock Text="Load unpacked" Foreground="#AECBFA" FontSize="8"/>
+          </Border>
+          <Border Canvas.Left="120" Canvas.Top="100" Width="190" Height="39" CornerRadius="5" Background="#292B2E">
+            <TextBlock Text="Synth  ·  browser extension" Foreground="#DFE4E5" FontSize="9" Margin="12"/>
+          </Border>
+          <Canvas x:Name="FolderMock" Width="400" Height="145" Canvas.Left="15" Canvas.Top="10" Opacity="0">
+            <Rectangle Width="400" Height="145" RadiusX="6" RadiusY="6" Fill="#303030" Stroke="#666"/>
+            <TextBlock Canvas.Left="12" Canvas.Top="7" Text="Select the extension directory" Foreground="#EEEEEE" FontSize="9"/>
+            <Rectangle Canvas.Left="10" Canvas.Top="28" Width="380" Height="72" Fill="#1F1F1F"/>
+            <TextBlock Canvas.Left="20" Canvas.Top="36" Text="This PC      ›      Extension folder" Foreground="#CACACA" FontSize="9"/>
+            <TextBlock Canvas.Left="14" Canvas.Top="112" Text="Folder:" Foreground="#EEE" FontSize="8"/>
+            <Border Canvas.Left="50" Canvas.Top="108" Width="262" Height="19" BorderBrush="#888" BorderThickness="1" Background="#242424">
+              <TextBlock x:Name="FolderExample" Foreground="#EEE" FontSize="8" TextTrimming="CharacterEllipsis" Margin="4,2"/>
+            </Border>
+            <Border Canvas.Left="319" Canvas.Top="108" Width="69" Height="20" Background="#414141" BorderBrush="#777" BorderThickness="1" CornerRadius="3">
+              <TextBlock Text="Select Folder" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="8"/>
+            </Border>
+          </Canvas>
+          <Path Data="M 0,0 L 0,17 L 4,13 L 7,20 L 10,18 L 7,12 L 13,12 Z" Fill="White" Stroke="#111" StrokeThickness="1">
+            <Path.RenderTransform><TranslateTransform x:Name="ExtCursor"/></Path.RenderTransform>
+          </Path>
+        </Canvas>
+        <Canvas x:Name="MicrophoneGuide" Width="430" Height="160" Background="#202124" Visibility="Collapsed">
+          <Rectangle Width="430" Height="28" Fill="#303134"/>
+          <Rectangle Canvas.Left="45" Canvas.Top="6" Width="275" Height="17" RadiusX="8" RadiusY="8" Fill="#202124"/>
+          <TextBlock x:Name="MicAddress" Canvas.Left="58" Canvas.Top="8" Text="chatgpt.com" Foreground="#E8EAED" FontSize="8"/>
+          <Border Canvas.Left="120" Canvas.Top="36" Width="270" Height="112" CornerRadius="8" Background="#F0F2F5">
+            <StackPanel Margin="12,8">
+              <TextBlock x:Name="MicPrompt" Text="chatgpt.com wants to use your microphone" Foreground="#202124" FontSize="10" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              <Border x:Name="AllowHighlight" Background="#8AB4F8" Opacity="0" Height="25" CornerRadius="5" Margin="0,6,-2,-31"/>
+              <TextBlock Text="Allow while visiting the site" Foreground="#202124" FontSize="10" Margin="5,10,0,6"/>
+              <TextBlock Text="Allow this time" Foreground="#50545A" FontSize="10" Margin="5,1"/>
+              <TextBlock Text="Don't allow" Foreground="#50545A" FontSize="10" Margin="5,3,0,0"/>
+            </StackPanel>
+          </Border>
+          <Path Data="M 0,0 L 0,17 L 4,13 L 7,20 L 10,18 L 7,12 L 13,12 Z" Fill="White" Stroke="#111" StrokeThickness="1">
+            <Path.RenderTransform><TranslateTransform x:Name="MicCursor"/></Path.RenderTransform>
+          </Path>
+        </Canvas>
+      </Grid>
+    </Viewbox>
+  </Border>
+</UserControl>
