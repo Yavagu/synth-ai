@@ -1,0 +1,197 @@
+﻿<UserControl x:Class="Synth.Pet.RabbitView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False" IsTabStop="False" IsHitTestVisible="False"
+             UseLayoutRounding="False" SnapsToDevicePixels="False">
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="Ink" Color="#53495D"/>
+        <SolidColorBrush x:Key="Bean" Color="#F59BA9"/>
+        <RadialGradientBrush x:Key="Fur" Center=".46,.35" GradientOrigin=".43,.27" RadiusX=".58" RadiusY=".68">
+            <GradientStop Color="#FFFFFF" Offset=".28"/>
+            <GradientStop Color="#FFFDFA" Offset=".68"/>
+            <GradientStop Color="#F1E9F3" Offset=".93"/>
+            <GradientStop Color="#DDDAEC" Offset="1"/>
+        </RadialGradientBrush>
+        <LinearGradientBrush x:Key="Ear" StartPoint=".25,0" EndPoint=".55,1">
+            <GradientStop Color="#FFA0B4" Offset="0"/>
+            <GradientStop Color="#FFBCC5" Offset=".60"/>
+            <GradientStop Color="#FFE2DC" Offset="1"/>
+        </LinearGradientBrush>
+        <RadialGradientBrush x:Key="Cheek">
+            <GradientStop Color="#FFB1B8" Offset="0"/>
+            <GradientStop Color="#EFFFBABE" Offset=".5"/>
+            <GradientStop Color="#00FFC6C9" Offset="1"/>
+        </RadialGradientBrush>
+        <LinearGradientBrush x:Key="Scarf" StartPoint=".18,.1" EndPoint=".65,1">
+            <GradientStop Color="#C0FCE5" Offset="0"/>
+            <GradientStop Color="#7EE6C6" Offset=".65"/>
+            <GradientStop Color="#57C7AE" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="Eye" StartPoint="0,0" EndPoint=".1,1">
+            <GradientStop Color="#292436" Offset="0"/>
+            <GradientStop Color="#49394B" Offset=".68"/>
+            <GradientStop Color="#845661" Offset="1"/>
+        </LinearGradientBrush>
+        <Style x:Key="Outlined" TargetType="Path">
+            <Setter Property="Stroke" Value="{StaticResource Ink}"/>
+            <Setter Property="StrokeThickness" Value="2.8"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+            <Setter Property="StrokeStartLineCap" Value="Round"/>
+            <Setter Property="StrokeEndLineCap" Value="Round"/>
+            <Setter Property="Fill" Value="{StaticResource Fur}"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Viewbox Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center">
+        <Canvas Width="208" Height="208">
+            <Ellipse Canvas.Left="30" Canvas.Top="182" Width="148" Height="24">
+                <Ellipse.Fill>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#60372948" Offset=".15"/>
+                        <GradientStop Color="#30372948" Offset=".65"/>
+                        <GradientStop Color="#00372948" Offset="1"/>
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+            </Ellipse>
+
+            <Canvas>
+                <Canvas.RenderTransform>
+                    <ScaleTransform x:Name="Breath" CenterX="104" CenterY="193"/>
+                </Canvas.RenderTransform>
+
+                <!-- Tail, belly and a mint kerchief with a little brass star clasp. -->
+                <Path Style="{StaticResource Outlined}" Data="M141 164 C139 151 149 144 157 148 C164 145 173 150 173 157 C180 162 177 175 170 176 C168 186 151 187 144 178 Z"/>
+                <Path Style="{StaticResource Outlined}" Data="M74 125 C62 135 53 155 55 170 C57 189 78 194 104 194 C132 194 152 188 153 171 C155 155 148 139 134 125 Z"/>
+                <Path Fill="#22AC90B0" Data="M61 147 Q103 182 147 146 L135 130 L72 130 Z"/>
+                <Path Style="{StaticResource Outlined}" StrokeThickness="2.1" Fill="{StaticResource Scarf}"
+                      Data="M111 149 Q127 149 136 165 L129 165 L124 172 Q117 168 111 149 Z"/>
+                <Path Style="{StaticResource Outlined}" Fill="{StaticResource Scarf}" StrokeThickness="2.3"
+                      Data="M64 134 Q104 147 144 134 Q148 147 137 151 Q104 164 71 151 Q60 147 64 134 Z"/>
+                <Path Stroke="#E9FFF5" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M74 147 Q83 151 93 151"/>
+                <Path Fill="#FFDB81" Stroke="{StaticResource Ink}" StrokeThickness="1.9" StrokeLineJoin="Round"
+                      Data="M104 146 L107.5 151.3 L114 152.8 L109.6 158 L110.3 164 L104 161.5 L97.7 164 L98.4 158 L94 152.8 L100.5 151.3 Z"/>
+                <Path Fill="#FFF6D4" Data="M104 149 L103 155 L97.5 154 L101.6 153 Z"/>
+
+                <Canvas>
+                    <Canvas.RenderTransform>
+                        <TransformGroup>
+                            <RotateTransform x:Name="Tilt" CenterX="104" CenterY="139"/>
+                            <TranslateTransform x:Name="Nod"/>
+                        </TransformGroup>
+                    </Canvas.RenderTransform>
+
+                    <!-- Each ear turns around its own root, behind the face. -->
+                    <Canvas>
+                        <Canvas.RenderTransform>
+                            <TransformGroup>
+                                <RotateTransform x:Name="LeftEarPose" CenterX="75" CenterY="72"/>
+                                <RotateTransform x:Name="LeftEarFlick" CenterX="75" CenterY="72"/>
+                            </TransformGroup>
+                        </Canvas.RenderTransform>
+                        <Path Style="{StaticResource Outlined}" Data="M66 86 C52 78 28 33 40 15 C46 5 56 8 65 16 C78 28 89 51 90 70 Z"/>
+                        <Path Fill="{StaticResource Ear}" Data="M69 73 C57 60 43 28 49 22 C57 14 77 48 79 68 Z"/>
+                        <Path Stroke="#FFDBDE" StrokeThickness="3.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M54 28 Q57 29 62 39"/>
+                    </Canvas>
+                    <Canvas>
+                        <Canvas.RenderTransform>
+                            <TransformGroup>
+                                <RotateTransform x:Name="RightEarPose" CenterX="132" CenterY="72"/>
+                                <RotateTransform x:Name="RightEarFlick" CenterX="132" CenterY="72"/>
+                            </TransformGroup>
+                        </Canvas.RenderTransform>
+                        <Path Style="{StaticResource Outlined}" Data="M116 71 C115 53 122 21 135 10 C146 0 159 5 161 20 C164 38 152 70 141 81 Z"/>
+                        <Path Fill="{StaticResource Ear}" Data="M126 65 C127 45 136 16 145 16 C157 16 145 57 135 69 Z"/>
+                        <Path Stroke="#FFDADE" StrokeThickness="3.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M145 23 Q142 25 139 34"/>
+                    </Canvas>
+
+                    <!-- The cheek contour and forelock form one continuous silhouette. -->
+                    <Path Style="{StaticResource Outlined}" StrokeThickness="3.1"
+                          Data="M90 55 Q86 50 80 50 Q91 43 101 52 Q103 46 110 44 Q107 50 109 54
+                                C137 54 156 67 163 88 C166 95 175 101 175 114
+                                C175 137 145 147 104 147 C63 147 33 137 33 114
+                                C33 101 42 95 45 88 C52 69 68 59 90 55 Z"/>
+                    <Ellipse Fill="{StaticResource Cheek}" Canvas.Left="40" Canvas.Top="105" Width="38" Height="24"/>
+                    <Ellipse Fill="{StaticResource Cheek}" Canvas.Left="130" Canvas.Top="105" Width="38" Height="24"/>
+                    <Path Stroke="#E6879D" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                          Data="M54 115 l-2 4 M60 115 l-2 4 M66 115 l-2 4 M144 115 l-2 4 M150 115 l-2 4 M156 115 l-2 4"/>
+                    <Path Stroke="#B98EAE" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity=".74"
+                          Data="M42 110 l-12 -3 M42 118 l-11 3 M166 110 l12 -3 M166 118 l11 3"/>
+                    <Path Stroke="#AD91A4" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                          Data="M67 85 Q71 81 76 82 M132 82 Q137 81 141 85"/>
+                    <Canvas>
+                        <Canvas.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="Blink" CenterX="104" CenterY="103"/>
+                                <TranslateTransform x:Name="Gaze"/>
+                            </TransformGroup>
+                        </Canvas.RenderTransform>
+                        <Ellipse Canvas.Left="67" Canvas.Top="92" Width="17.5" Height="21" Fill="{StaticResource Eye}"/>
+                        <Ellipse Canvas.Left="70" Canvas.Top="94.5" Width="6.5" Height="6.5" Fill="White"/>
+                        <Ellipse Canvas.Left="78" Canvas.Top="106" Width="3.4" Height="3.4" Fill="#FFF3D9"/>
+                        <Ellipse Canvas.Left="123.5" Canvas.Top="92" Width="17.5" Height="21" Fill="{StaticResource Eye}"/>
+                        <Ellipse Canvas.Left="126.5" Canvas.Top="94.5" Width="6.5" Height="6.5" Fill="White"/>
+                        <Ellipse Canvas.Left="134.5" Canvas.Top="106" Width="3.4" Height="3.4" Fill="#FFF3D9"/>
+                    </Canvas>
+                    <Canvas>
+                        <Canvas.RenderTransform>
+                            <ScaleTransform x:Name="Mouth" CenterX="104" CenterY="117" ScaleY="0"/>
+                        </Canvas.RenderTransform>
+                        <Path Fill="#794154" Stroke="#503C4D" StrokeThickness="2.3"
+                              Data="M97.5 118 Q104 113 110.5 118 Q110 129 104 129 Q98 129 97.5 118 Z"/>
+                        <Path Fill="#FF92A0" Data="M99.5 123 Q104 120 108.5 123 Q107 128 104 128 Q101 128 99.5 123"/>
+                    </Canvas>
+                    <Path Style="{StaticResource Outlined}" Fill="{x:Null}" StrokeThickness="2.6"
+                          Data="M104 112 L104 115 C102 120 94 120 93 115 M104 115 C106 120 114 120 115 115"/>
+                    <Path Fill="#A45F72" Data="M99.5 110 Q99.5 107 104 107 Q108.5 107 108.5 110 Q104 117 99.5 110 Z"/>
+                    <Ellipse Fill="#FFD1CC" Canvas.Left="101" Canvas.Top="108" Width="3.2" Height="1.6"/>
+                </Canvas>
+
+                <!-- Feet, rosy paw pads and mittens. -->
+                <Canvas>
+                    <Canvas.RenderTransform>
+                        <RotateTransform Angle="-19" CenterX="73" CenterY="182"/>
+                    </Canvas.RenderTransform>
+                    <Ellipse Canvas.Left="53" Canvas.Top="166" Width="40" Height="32" Fill="{StaticResource Fur}" Stroke="{StaticResource Ink}" StrokeThickness="2.8"/>
+                    <Ellipse Canvas.Left="65" Canvas.Top="181" Width="16" Height="10" Fill="#FFB8BD"/>
+                    <Ellipse Canvas.Left="62" Canvas.Top="176" Width="4.8" Height="5" Fill="{StaticResource Bean}"/>
+                    <Ellipse Canvas.Left="70.5" Canvas.Top="173.5" Width="5" Height="5.1" Fill="{StaticResource Bean}"/>
+                    <Ellipse Canvas.Left="79" Canvas.Top="176" Width="4.8" Height="5" Fill="{StaticResource Bean}"/>
+                </Canvas>
+                <Canvas>
+                    <Canvas.RenderTransform>
+                        <RotateTransform Angle="19" CenterX="135" CenterY="182"/>
+                    </Canvas.RenderTransform>
+                    <Ellipse Canvas.Left="115" Canvas.Top="166" Width="40" Height="32" Fill="{StaticResource Fur}" Stroke="{StaticResource Ink}" StrokeThickness="2.8"/>
+                    <Ellipse Canvas.Left="127" Canvas.Top="181" Width="16" Height="10" Fill="#FFB8BD"/>
+                    <Ellipse Canvas.Left="124" Canvas.Top="176" Width="4.8" Height="5" Fill="{StaticResource Bean}"/>
+                    <Ellipse Canvas.Left="132.5" Canvas.Top="173.5" Width="5" Height="5.1" Fill="{StaticResource Bean}"/>
+                    <Ellipse Canvas.Left="141" Canvas.Top="176" Width="4.8" Height="5" Fill="{StaticResource Bean}"/>
+                </Canvas>
+                <Canvas>
+                    <Canvas.RenderTransform>
+                        <TransformGroup>
+                            <RotateTransform x:Name="LeftPawAngle" CenterX="76" CenterY="158"/>
+                            <TranslateTransform x:Name="LeftPaw"/>
+                        </TransformGroup>
+                    </Canvas.RenderTransform>
+                    <Path Style="{StaticResource Outlined}" StrokeThickness="2.5"
+                          Data="M61 150 C64 143 77 142 86 154 C96 169 81 178 70 171 C61 166 58 157 61 150 Z"/>
+                    <Path Stroke="#D9C6DA" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M78 169 l-1 -3 M83 167 l-1 -3"/>
+                </Canvas>
+                <Canvas>
+                    <Canvas.RenderTransform>
+                        <TransformGroup>
+                            <RotateTransform x:Name="RightPawAngle" CenterX="132" CenterY="158"/>
+                            <TranslateTransform x:Name="RightPaw"/>
+                        </TransformGroup>
+                    </Canvas.RenderTransform>
+                    <Path Style="{StaticResource Outlined}" StrokeThickness="2.5"
+                          Data="M147 150 C144 143 131 142 122 154 C112 169 127 178 138 171 C147 166 150 157 147 150 Z"/>
+                    <Path Stroke="#D9C6DA" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M130 169 l1 -3 M125 167 l1 -3"/>
+                </Canvas>
+            </Canvas>
+        </Canvas>
+    </Viewbox>
+</UserControl>
+
