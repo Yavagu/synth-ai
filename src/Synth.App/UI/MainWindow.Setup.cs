@@ -256,7 +256,6 @@ public partial class MainWindow
         var next = _prefs with
         {
             Configured = true,
-            ShowBrowser = true,
             Mode = !_setupGeminiOnly && SetupUseChatGpt.IsChecked == true ? SynthMode.ChatGPT : _prefs.Mode
         };
         if (skippedGemini && _setupStep == SetupStep.Gemini)
