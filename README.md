@@ -6,6 +6,7 @@
 
 <p>Synth is a Windows AI assistant. Hold a shortcut, ask a question out loud, and Synth shares the active window with your chosen assistant.</p>
 
+<p>Use ChatGPT, Gemini, or your own OmniRoute setup.</p>
 
 <br clear="all">
 
