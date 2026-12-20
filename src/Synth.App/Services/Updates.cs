@@ -12,7 +12,7 @@ internal sealed class Updates : IDisposable
 {
     private const string Repo = "Yavagu/synth-ai";
     private static readonly Uri Api = new($"https://api.github.com/repos/{Repo}/releases?per_page=100");
-    private readonly HttpClient _http = new() { Timeout = Timeout.InfiniteTimeSpan };
+    private readonly HttpClient _http;
     public static bool Installed => File.Exists(Path.Combine(AppContext.BaseDirectory, "synth-installed.marker"));
     public static Version Current
     {
@@ -23,8 +23,10 @@ internal sealed class Updates : IDisposable
         }
     }
 
-    public Updates()
+    public Updates(HttpMessageHandler? handler = null)
     {
+        _http = handler == null ? new HttpClient() : new HttpClient(handler);
+        _http.Timeout = Timeout.InfiniteTimeSpan;
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("Synth-Updater/1.0");
         _http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         _http.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
@@ -89,7 +91,8 @@ internal sealed class Updates : IDisposable
         throw new InvalidOperationException("Too many releases to check safely. Open the GitHub releases page.");
     }
 
-    public async Task<string> DownloadAsync(SynthRelease release, CancellationToken cancellation)
+    public async Task<string> DownloadAsync(SynthRelease release, CancellationToken cancellation,
+        IProgress<double?>? progress = null)
     {
         if (release.Sha256.Length != 64)
             throw new InvalidOperationException("GitHub did not provide a SHA-256 digest for this installer. Try again later.");
@@ -102,22 +105,32 @@ internal sealed class Updates : IDisposable
             response.EnsureSuccessStatusCode();
             if (response.Content.Headers.ContentLength is > 2_000_000_000)
                 throw new InvalidDataException("The update is unexpectedly large.");
+            long? expectedLength = response.Content.Headers.ContentLength is > 0
+                ? response.Content.Headers.ContentLength : null;
+            progress?.Report(expectedLength.HasValue ? 0 : null);
             await using var input = await response.Content.ReadAsStreamAsync(cancellation);
             await using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true);
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             byte[] buffer = new byte[81920];
             long total = 0;
             int count;
+            var clock = Stopwatch.StartNew();
             while ((count = await input.ReadAsync(buffer, cancellation)) > 0)
             {
                 total += count;
                 if (total > 2_000_000_000) throw new InvalidDataException("The update is unexpectedly large.");
                 hash.AppendData(buffer, 0, count);
                 await output.WriteAsync(buffer.AsMemory(0, count), cancellation);
+                if (clock.ElapsedMilliseconds >= 100)
+                {
+                    progress?.Report(expectedLength.HasValue ? Math.Min(0.99, (double)total / expectedLength.Value) : null);
+                    clock.Restart();
+                }
             }
             var actual = Convert.ToHexString(hash.GetHashAndReset());
             if (!string.Equals(actual, release.Sha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("The update did not match GitHub's SHA-256 digest.");
+            progress?.Report(1);
             return path;
         }
         catch

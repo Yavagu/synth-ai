@@ -24,7 +24,7 @@
           <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <StackPanel Orientation="Horizontal" Margin="17,2,0,0">
-          <Image Source="/Assets/Synth.ico" Width="28" Height="28" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <Image x:Name="SidebarLogo" Source="/Assets/Synth-logo.png" Width="30" Height="30" RenderOptions.BitmapScalingMode="HighQuality"/>
            <TextBlock Text="Synth" FontSize="17" FontFamily="{StaticResource HeadingFont}" FontWeight="SemiBold" Margin="9,0,0,0" VerticalAlignment="Center"/>
         </StackPanel>
         <Button x:Name="NewButton" Grid.Row="1" Margin="13,8,13,15" Click="OnNew" Style="{StaticResource Primary}" HorizontalContentAlignment="Stretch" Height="37" ToolTip="New chat (Ctrl+N)">
@@ -83,6 +83,18 @@
       </Grid.RowDefinitions>
       <DockPanel Margin="13,0,2,0">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,2,0,0" WindowChrome.IsHitTestVisibleInChrome="True">
+          <Button x:Name="UpdateButton" Style="{StaticResource Icon}" Width="36" Height="36"
+                  Visibility="Collapsed" Click="OnUpdateClick" ToolTip="Update available"
+                  AutomationProperties.Name="Update available">
+            <Grid Width="36" Height="36">
+              <Ellipse Width="28" Height="28" Stroke="{StaticResource Line}" StrokeThickness="2"/>
+              <Path x:Name="UpdateRing" Width="36" Height="36" Stroke="{StaticResource Accent}" StrokeThickness="2.5"
+                    StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransformOrigin=".5,.5">
+                <Path.RenderTransform><RotateTransform x:Name="UpdateRingRotation"/></Path.RenderTransform>
+              </Path>
+              <TextBlock Text="&#xE896;" Style="{StaticResource Symbol}" FontSize="14" Foreground="{StaticResource Accent}"/>
+            </Grid>
+          </Button>
           <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="OnMinimize" AutomationProperties.Name="Minimize"/>
           <Button x:Name="Maximize" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="OnMaximize" AutomationProperties.Name="Maximize or restore"/>
           <Button Style="{StaticResource CaptionButton}" Content="&#xE8BB;" Click="OnClose" AutomationProperties.Name="Close"/>

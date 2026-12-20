@@ -95,7 +95,7 @@
     <Border Background="{StaticResource Rail}" BorderThickness="0,0,1,0" BorderBrush="{StaticResource Line}">
       <DockPanel Margin="10,0">
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="7,15,0,24">
-          <Image Source="/Assets/Synth.ico" Width="27" Height="27" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <Image Source="/Assets/Synth-logo.png" Width="30" Height="30" RenderOptions.BitmapScalingMode="HighQuality"/>
           <TextBlock Text="Settings" Margin="9,0,0,0" FontSize="17" FontWeight="SemiBold" FontFamily="{StaticResource HeadingFont}" VerticalAlignment="Center"/>
         </StackPanel>
         <ListBox x:Name="Nav" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"

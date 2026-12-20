@@ -1,6 +1,6 @@
 <img align="right" src="docs/readme/synth-hero.png" alt="The Synth rabbit beside a screen selection and a sound wave" width="58%">
 
-<h3><img src="docs/readme/features-icon.png" alt="" width="48"><br>Synth</h3>
+<h3><img src="assets/Synth-logo.png" alt="" width="48"><br>Synth</h3>
 
 <p><strong>Ask about what’s on your screen.</strong></p>
 

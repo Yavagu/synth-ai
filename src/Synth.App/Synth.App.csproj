@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="../Synth.Core/Synth.Core.csproj" />
     <Resource Include="../../assets/Synth.ico" Link="Assets/Synth.ico" />
+    <Resource Include="../../assets/Synth-logo.png" Link="Assets/Synth-logo.png" />
     <Content Include="../../assets/**/*" LinkBase="assets" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../extension/**/*" LinkBase="extension" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../LICENSE;../../NOTICE.md;../../THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
