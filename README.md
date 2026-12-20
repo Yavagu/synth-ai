@@ -21,7 +21,7 @@
 
 - **Ask about a window** – *Hold a shortcut and speak. Synth sends your question with a screenshot of the active window.*
 - **Select part of the screen** – *Share just the menu, error, or other detail you want to ask about.*
-- **Type or talk** – *Type a message, attach an image, or use the microphone in the chat box. Synth can also read replies aloud.*
+- **Type or talk** – *Type a message, attach an image, or use the microphone in the chat box. Synth can also read replies.*
 - **Dictate into other apps** – *Use Voiceline to speak into the app you’re typing in.*
 - **Keep chats handy** – *Open past chats from the sidebar and choose whether to save new chats and images.*
 - **Bring the rabbit along** – *Show the desktop pet while you ask a question, or turn it off in Settings.*
