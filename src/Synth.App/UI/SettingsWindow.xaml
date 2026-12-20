@@ -106,7 +106,8 @@
             <ListBoxItem Tag="&#xE7C3;" Content="Shortcuts &amp; capture"/>
             <ListBoxItem Tag="&#xE734;" Content="Desktop pet"/>
             <ListBoxItem Tag="&#xE72E;" Content="Privacy &amp; history"/>
-            <ListBoxItem Tag="&#xE770;" Content="Startup &amp; tray"/>
+             <ListBoxItem Tag="&#xE770;" Content="Startup &amp; tray"/>
+             <ListBoxItem Tag="&#xE895;" Content="Updates"/>
         </ListBox>
       </DockPanel>
     </Border>
@@ -271,6 +272,17 @@
             <CheckBox x:Name="HiddenBox" IsEnabled="{Binding ElementName=LoginBox,Path=IsChecked}" Content="Start in the tray at sign-in"/>
             <CheckBox x:Name="TrayBox" Content="Keep running in the tray when I close the window"/>
              <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="Use the Synth tray menu to reopen chat or quit completely."/>
+           </StackPanel>
+           <StackPanel x:Name="UpdatesPage" Visibility="Collapsed">
+             <TextBlock x:Name="UpdateVersion" Style="{StaticResource Field}"/>
+             <CheckBox x:Name="AutoUpdateBox" Content="Install updates automatically when the PC is idle" Margin="0,4,0,10"/>
+             <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,14"
+                        Text="Installed copies download updates and restart after two minutes of PC inactivity. Portable copies are notified only. Save changes to apply this setting."/>
+             <TextBlock x:Name="UpdateStatus" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+             <WrapPanel>
+               <Button x:Name="CheckUpdateButton" Content="Check for updates" Click="CheckForUpdates" Margin="0,0,8,5"/>
+               <Button x:Name="InstallUpdateButton" Content="Update and restart" Click="InstallUpdate" Visibility="Collapsed" Margin="0,0,0,5"/>
+             </WrapPanel>
            </StackPanel>
          </StackPanel>
       </ScrollViewer>

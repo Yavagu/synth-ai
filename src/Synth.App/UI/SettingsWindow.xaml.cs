@@ -13,16 +13,23 @@ public partial class SettingsWindow : ShellWindow
     private readonly Preferences _current;
     private readonly Action<Preferences> _apply;
     private readonly SpeechOutput _preview = new();
+    private readonly Func<Task<string>> _checkUpdates;
+    private readonly Func<Task> _installUpdate;
+    private readonly Func<bool> _hasUpdate;
     private CancellationTokenSource? _download;
     private bool _playing, _forget;
     internal bool GeminiSetupRequested { get; private set; }
     internal bool AccountSetupRequested { get; private set; }
     private string _path;
 
-    internal SettingsWindow(Preferences current, Action<Preferences> apply, bool voiceSetup)
+    internal SettingsWindow(Preferences current, Action<Preferences> apply, bool voiceSetup,
+        Func<Task<string>> checkUpdates, Func<Task> installUpdate, Func<bool> hasUpdate)
     {
         _current = current;
         _apply = apply;
+        _checkUpdates = checkUpdates;
+        _installUpdate = installUpdate;
+        _hasUpdate = hasUpdate;
         _path = current.ModelFile;
         InitializeComponent();
         EndpointBox.Text = current.Endpoint;
@@ -47,6 +54,11 @@ public partial class SettingsWindow : ShellWindow
         LoginBox.IsChecked = current.RunOnLogin;
         HiddenBox.IsChecked = current.StartHidden;
         TrayBox.IsChecked = current.CloseToTray;
+        AutoUpdateBox.IsChecked = current.AutoInstallUpdates;
+        AutoUpdateBox.IsEnabled = Updates.Installed;
+        UpdateVersion.Text = $"Synth {Updates.Current}" + (Updates.Installed ? "" : " · Portable");
+        InstallUpdateButton.Content = Updates.Installed ? "Update and restart" : "Open release page";
+        InstallUpdateButton.Visibility = _hasUpdate() ? Visibility.Visible : Visibility.Collapsed;
         LanguageBox.ItemsSource = new[] { "Auto", "English", "Hindi", "Hinglish" };
         LanguageBox.SelectedItem = current.Language;
         Populate(DeviceBox, "Windows default", MicrophoneRecorder.GetDevices, current.Microphone);
@@ -121,6 +133,26 @@ public partial class SettingsWindow : ShellWindow
             "Set up Gemini", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
         GeminiSetupRequested = true;
         Close();
+    }
+
+    private async void CheckForUpdates(object sender, RoutedEventArgs e)
+    {
+        CheckUpdateButton.IsEnabled = false;
+        UpdateStatus.Text = "Checking GitHub for updates…";
+        try
+        {
+            UpdateStatus.Text = await _checkUpdates();
+            InstallUpdateButton.Visibility = _hasUpdate() ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch (Exception ex) { UpdateStatus.Text = "Couldn't check for updates: " + ex.Message; }
+        finally { CheckUpdateButton.IsEnabled = true; }
+    }
+
+    private async void InstallUpdate(object sender, RoutedEventArgs e)
+    {
+        InstallUpdateButton.IsEnabled = false;
+        try { await _installUpdate(); }
+        finally { InstallUpdateButton.IsEnabled = true; }
     }
     private void ResetPrompt(object sender, RoutedEventArgs e) => PromptBox.Text = new Preferences().Prompt;
     private void Error(string message)
@@ -255,6 +287,7 @@ public partial class SettingsWindow : ShellWindow
                 HidePetFromCapture = HidePetFromCaptureBox.IsChecked == true,
                 RunOnLogin = LoginBox.IsChecked == true, StartHidden = HiddenBox.IsChecked == true,
                 CloseToTray = TrayBox.IsChecked == true,
+                AutoInstallUpdates = AutoUpdateBox.IsChecked == true,
                 VoicelineService = (Provider)Math.Clamp(VoicelineServiceBox.SelectedIndex, 0, 1),
                 VoicelineKey = ParseTrigger(VoicelineKeyBox.Text),
                 ModeDockKey = (ModeDockShortcut)Math.Clamp(ModeDockBox.SelectedIndex, 0, 1),

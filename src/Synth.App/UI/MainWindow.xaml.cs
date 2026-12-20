@@ -39,6 +39,7 @@ public partial class MainWindow : ShellWindow, IDisposable
     private readonly Forms.ContextMenuStrip _menu = new();
     private readonly Forms.ToolStripMenuItem _stopMenu = new("Stop");
     private readonly Forms.ToolStripMenuItem _pauseMenu = new("Pause shortcut") { CheckOnClick = true };
+    private readonly Forms.ToolStripMenuItem _updateMenu = new("Update Synth") { Visible = false };
     private Preferences _prefs = new();
     private SettingsWindow? _settings;
     private bool _quitting;
@@ -99,6 +100,8 @@ public partial class MainWindow : ShellWindow, IDisposable
         _menu.Items.Add(_pauseMenu);
         _pauseMenu.Click += (_, _) => ToggleShortcut();
         _menu.Items.Add(new Forms.ToolStripSeparator());
+        _menu.Items.Add(_updateMenu);
+        _updateMenu.Click += async (_, _) => await InstallUpdateAsync();
         _menu.Items.Add("Restart Synth", null, (_, _) => Restart());
         _menu.Items.Add("Quit Synth", null, (_, _) => Quit());
 
@@ -132,6 +135,7 @@ public partial class MainWindow : ShellWindow, IDisposable
         }
         else if (!login || !_prefs.StartHidden || error != null) Restore();
         if (error != null) Notify(error, true);
+        _ = UpdateLoopAsync();
         try
         {
             await _history.InitializeAsync();
@@ -228,6 +232,7 @@ public partial class MainWindow : ShellWindow, IDisposable
         _speech.Dispose();
         _whisper.Dispose();
         _route.Dispose();
+        _updates.Dispose();
         _tray.Visible = false;
         _tray.Icon?.Dispose();
         _tray.Dispose();
@@ -338,6 +343,7 @@ public partial class MainWindow : ShellWindow, IDisposable
             throw;
         }
         _prefs = updated;
+        if (updated.AutoInstallUpdates && !previous.AutoInstallUpdates) _ = CheckUpdatesAsync(false);
         _voiceHook.Key = updated.VoicelineKey;
         _voiceHook.DockKey = updated.ModeDockKey;
         _voicePipeRevision++;
@@ -359,7 +365,8 @@ public partial class MainWindow : ShellWindow, IDisposable
         bool geminiSetup = false, accountSetup = false;
         try
         {
-            _settings = new SettingsWindow(_prefs, ApplySettings, voice) { Owner = this };
+            _settings = new SettingsWindow(_prefs, ApplySettings, voice, CheckUpdatesFromSettingsAsync,
+                InstallUpdateAsync, () => _availableUpdate != null) { Owner = this };
             if (voiceline) _settings.OpenVoiceline();
             _settings.ShowDialog();
             geminiSetup = _settings.GeminiSetupRequested;

@@ -4,6 +4,8 @@
 /publish/
 /publish-next/
 /artifacts/
+/installer/Output/
+*.isproj.user
 TestResults/
 *.user
 *.suo

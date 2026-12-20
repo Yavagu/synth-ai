@@ -65,6 +65,7 @@ public sealed record Preferences
     public bool RunOnLogin { get; init; }
     public bool StartHidden { get; init; }
     public bool CloseToTray { get; init; } = true;
+    public bool AutoInstallUpdates { get; init; }
 
     // Voiceline dictation, AI Pipe & docks (from Voiceline)
     public Provider VoicelineService { get; init; } = Provider.ChatGPT;
