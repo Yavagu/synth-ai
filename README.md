@@ -1,16 +1,14 @@
-<table>
-<tr>
-<td width="38%" valign="middle">
-  <h3>Synth</h3>
-  <p><strong>Ask about what’s on your screen.</strong></p>
-  <p>Synth is a Windows AI assistant. Hold a shortcut, ask a question out loud, and Synth shares the active window with your chosen assistant.</p>
-  <p>Use ChatGPT, Gemini, or your own OmniRoute setup.</p>
-</td>
-<td width="62%" align="right" valign="middle">
-  <img src="docs/readme/synth-hero.png" alt="The Synth rabbit beside a screen selection and a sound wave" width="560">
-</td>
-</tr>
-</table>
+<img align="right" src="docs/readme/synth-hero.png" alt="The Synth rabbit beside a screen selection and a sound wave" width="58%">
+
+<h3><img src="docs/readme/features-icon.png" alt="" width="76"><br>Synth</h3>
+
+<p><strong>Ask about what’s on your screen.</strong></p>
+
+<p>Synth is a Windows AI assistant. Hold a shortcut, ask a question out loud, and Synth shares the active window with your chosen assistant.</p>
+
+<p>Use ChatGPT, Gemini, or your own OmniRoute setup.</p>
+
+<br clear="all">
 
 <div align="center">
 
