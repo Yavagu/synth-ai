@@ -1,4 +1,4 @@
-<img align="right" src="docs/readme/synth-hero.png" alt="The Synth rabbit beside a screen selection and a sound wave" width="58%">
+<img align="right" src="docs/readme/synth-hero.png" alt="The Synth rabbit beside a screen selection and a sound wave" width="20%">
 
 <h3><img src="docs/readme/features-icon.png" alt="" width="76"><br>Synth</h3>
 
