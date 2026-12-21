@@ -4,7 +4,7 @@
 
 <p><strong>Ask about what’s on your screen.</strong></p>
 
-<p>Synth is a Windows AI assistant. Hold a shortcut, ask a question out loud, and Synth shares the active window with your chosen assistant.</p>
+<p>Synth is a Windows AI assistant. Use a shortcut to ask out loud—voice-only or with a screenshot of the active window—or dictate into any app.</p>
 
 
 <br clear="all">
@@ -19,8 +19,8 @@
 
 # Main features
 
-- **Ask about a window** – *Hold a shortcut and speak. Synth sends your question with a screenshot of the active window.*
-- **Select part of the screen** – *Share just the menu, error, or other detail you want to ask about.*
+- **Ask voice-only or with a window** – *Use separate shortcuts to ask without a screenshot or share the active window with your question.*
+- **Select part of the screen** – *Share just the menu, error, or other detail you want to ask about, with full keyboard controls.*
 - **Type or talk** – *Type a message, attach an image, or use the microphone in the chat box. Synth can also read replies.*
 - **Dictate into other apps** – *Use Voiceline to speak into the app you’re typing in.*
 - **Keep chats handy** – *Open past chats from the sidebar and choose whether to save new chats and images.*
@@ -57,9 +57,18 @@ In **Settings → Services & accounts**, select **OmniRoute**. Enter your **Omni
 
 | What you want to do | Default shortcut |
 | --- | --- |
-| Ask about the window you’re using | Hold <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd>, speak, and release to ask. |
-| Ask about part of the screen | Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd>, select an area, speak, and press <kbd>Left Shift</kbd> to ask. |
-| Dictate into another app | Place the cursor in a text field. Hold <kbd>Right Shift</kbd>, speak, and release. |
+| Dictate into another app | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd> |
+| Ask AI (voice only, no screenshot) | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>A</kbd> |
+| Ask AI with the active window screenshot | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd> |
+| Select part of the screen and ask | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd>, select an area, speak, then press <kbd>Enter</kbd> |
+| Toggle the Voiceline Mode Dock | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>M</kbd> |
+| Cancel / dismiss one layer at a time | <kbd>Esc</kbd> |
+
+**Tap** a voice shortcut (< 250 ms) for hands-free recording (press again to finish), or **hold** (≥ 250 ms) for push-to-talk (release to finish). Screenshots are never captured or sent unless you explicitly use a screenshot shortcut, and the overlay shows **Image attached** or **Voice only**.
+
+- **Screenshot overlay**: <kbd>R</kbd>/<kbd>W</kbd>/<kbd>F</kbd>/<kbd>A</kbd> (Rectangle / Window / Freeform / Entire screen), <kbd>Tab</kbd>/<kbd>Shift</kbd>+<kbd>Tab</kbd> cycle modes, <kbd>Arrows</kbd> move 8 px (<kbd>Shift</kbd> 1 px, <kbd>Ctrl</kbd> 32 px), <kbd>Backspace</kbd> reset, <kbd>Ctrl</kbd>+<kbd>C</kbd>/<kbd>Ctrl</kbd>+<kbd>S</kbd> copy or save, <kbd>Enter</kbd> confirm, <kbd>Esc</kbd> cancel.
+- **Mode Dock**: <kbd>1</kbd>–<kbd>9</kbd> select directly, <kbd>Arrows</kbd>/<kbd>Tab</kbd>/<kbd>Shift</kbd>+<kbd>Tab</kbd> navigate, <kbd>Enter</kbd> confirm, <kbd>Esc</kbd> go back or hide.
+- **Customize shortcuts**: Open **Settings → Shortcuts & capture** to remap keys, switch presets (**Standard**, **Minimal**, **Classic**), adjust the tap/hold threshold, enable optional single-key dictation, pause global shortcuts, or view conflict and AltGr warnings.
 
 Try asking **“What does this error mean?”** or **“Where do I click to change this setting?”**
 
@@ -68,7 +77,7 @@ For Voiceline, select a connected browser service in **Settings → Voiceline**.
 ### History and updates
 
 - Open **Settings → Privacy & history** to choose what Synth saves. To clear past chats, use the trash button beside **History**.
-- Screen questions send the capture to the assistant you selected. With **Local Whisper** in OmniRoute mode, Synth turns the audio into text on your PC and sends the text and image.
+- Screen captures are only taken and sent when you explicitly use a screenshot shortcut. With **Local Whisper** in OmniRoute mode, Synth turns the audio into text on your PC and sends only the transcript (plus the image when requested).
 - Open **Settings → Updates → Check for updates**. If you use the portable ZIP, download a new copy from [Releases](https://github.com/Yavagu/synth-ai/releases).
 
 <img src="docs/readme/divider-peach.png" alt="" width="100%">
