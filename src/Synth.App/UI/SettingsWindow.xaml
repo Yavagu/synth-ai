@@ -205,36 +205,91 @@
            <StackPanel x:Name="VoicelinePage" Visibility="Collapsed">
              <TextBlock Text="Voiceline browser service" Style="{StaticResource Field}"/>
              <ComboBox x:Name="VoicelineServiceBox" AutomationProperties.Name="Voiceline browser service"/>
-             <TextBlock Text="Voiceline shortcut" Style="{StaticResource Field}" Margin="0,14,0,6"/>
-             <TextBox x:Name="VoicelineKeyBox" AutomationProperties.Name="Voiceline shortcut"/>
-             <TextBlock Style="{StaticResource Hint}" Margin="0,5,0,12"
-                         Text="Hold your configured key to dictate into the focused application."/>
-             <TextBlock Text="Mode dock shortcut" Style="{StaticResource Field}"/>
-             <ComboBox x:Name="ModeDockBox" AutomationProperties.Name="Mode dock shortcut"/>
-             <TextBlock Text="Active AI Pipe mode" Style="{StaticResource Field}" Margin="0,14,0,6"/>
+             <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,12"
+                        Text="Configure dictation, Mode Dock, and single-key shortcuts under Shortcuts &amp; capture."/>
+             <TextBlock Text="Active AI Pipe mode" Style="{StaticResource Field}" Margin="0,6,0,6"/>
              <ComboBox x:Name="PipeModeBox" AutomationProperties.Name="Active AI Pipe mode"/>
              <CheckBox x:Name="VoicelineSoundBox" Content="Play dictation start and stop sounds" Margin="0,10,0,8"/>
              <CheckBox x:Name="ShowBrowserBox" Content="Show the dedicated browser while dictating" Margin="0,0,0,8"/>
-              <CheckBox x:Name="AlwaysDockBox" Content="Keep the status dock visible when idle" Margin="0,0,0,8"/>
+             <CheckBox x:Name="AlwaysDockBox" Content="Keep the status dock visible when idle" Margin="0,0,0,8"/>
              <CheckBox x:Name="ShowDockBox" Content="Show the Voiceline mode dock" Margin="0,0,0,8"/>
              <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
                         Text="ChatGPT AI Pipe applies the selected preset to dictated text. Gemini uses the browser assistant flow."/>
            </StackPanel>
 
           <StackPanel x:Name="CapturePage" Visibility="Collapsed">
-            <TextBlock Text="Hold shortcut" Style="{StaticResource Field}"/>
-            <TextBox x:Name="HotkeyBox" AutomationProperties.Name="Global shortcut"/>
-            <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,17"
-                       Text="Type a shortcut such as Ctrl+Shift+Space. Hold it to capture the active window once and speak. Release to send."/>
+            <DockPanel Margin="0,0,0,10">
+              <Button DockPanel.Dock="Right" Content="Reset defaults" Padding="10,5" Margin="8,0,0,0" Click="ResetShortcuts"/>
+              <ComboBox x:Name="ShortcutPresetBox" Width="160" DockPanel.Dock="Right" SelectionChanged="OnPresetChanged"
+                        AutomationProperties.Name="Shortcut preset"/>
+              <TextBlock Text="Shortcut preset" Style="{StaticResource Field}" Margin="0" VerticalAlignment="Center"/>
+            </DockPanel>
+            <CheckBox x:Name="PauseShortcutsBox" Content="Pause all global shortcuts" Margin="0,0,0,12"/>
+            <Border Background="{StaticResource Panel}" CornerRadius="8" Padding="12,10" BorderBrush="{StaticResource Line}" BorderThickness="1">
+              <StackPanel>
+                <Grid Margin="0,0,0,8">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="170"/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="Dictation" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                  <TextBox x:Name="DictateKeyBox" Grid.Column="1" FontFamily="Consolas" PreviewKeyDown="CaptureShortcutKey" TextChanged="OnShortcutTextChanged" AutomationProperties.Name="Dictation shortcut"/>
+                  <Button Grid.Column="2" Style="{StaticResource Icon}" Content="&#xE8BB;" FontSize="10" Width="26" Height="26" Margin="4,0,0,0" ToolTip="Clear shortcut" Tag="DictateKeyBox" Click="ClearShortcut"/>
+                </Grid>
+                <Grid Margin="0,0,0,8">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="170"/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="Ask AI (voice only)" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                  <TextBox x:Name="AskKeyBox" Grid.Column="1" FontFamily="Consolas" PreviewKeyDown="CaptureShortcutKey" TextChanged="OnShortcutTextChanged" AutomationProperties.Name="Ask AI shortcut"/>
+                  <Button Grid.Column="2" Style="{StaticResource Icon}" Content="&#xE8BB;" FontSize="10" Width="26" Height="26" Margin="4,0,0,0" ToolTip="Clear shortcut" Tag="AskKeyBox" Click="ClearShortcut"/>
+                </Grid>
+                <Grid Margin="0,0,0,8">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="170"/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="Ask AI + window screenshot" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                  <TextBox x:Name="HotkeyBox" Grid.Column="1" FontFamily="Consolas" PreviewKeyDown="CaptureShortcutKey" TextChanged="OnShortcutTextChanged" AutomationProperties.Name="Ask AI with screenshot shortcut"/>
+                  <Button Grid.Column="2" Style="{StaticResource Icon}" Content="&#xE8BB;" FontSize="10" Width="26" Height="26" Margin="4,0,0,0" ToolTip="Clear shortcut" Tag="HotkeyBox" Click="ClearShortcut"/>
+                </Grid>
+                <Grid Margin="0,0,0,8">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="170"/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="Screenshot &amp; ask" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                  <TextBox x:Name="ScreenshotKeyBox" Grid.Column="1" FontFamily="Consolas" PreviewKeyDown="CaptureShortcutKey" TextChanged="OnShortcutTextChanged" AutomationProperties.Name="Screenshot shortcut"/>
+                  <Button Grid.Column="2" Style="{StaticResource Icon}" Content="&#xE8BB;" FontSize="10" Width="26" Height="26" Margin="4,0,0,0" ToolTip="Clear shortcut" Tag="ScreenshotKeyBox" Click="ClearShortcut"/>
+                </Grid>
+                <Grid Margin="0,0,0,8">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="170"/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="Toggle Mode Dock" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                  <TextBox x:Name="ModeDockKeyBox" Grid.Column="1" FontFamily="Consolas" PreviewKeyDown="CaptureShortcutKey" TextChanged="OnShortcutTextChanged" AutomationProperties.Name="Mode dock shortcut"/>
+                  <Button Grid.Column="2" Style="{StaticResource Icon}" Content="&#xE8BB;" FontSize="10" Width="26" Height="26" Margin="4,0,0,0" ToolTip="Clear shortcut" Tag="ModeDockKeyBox" Click="ClearShortcut"/>
+                </Grid>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="170"/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="Cancel active action" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                  <TextBox x:Name="CancelKeyBox" Grid.Column="1" FontFamily="Consolas" PreviewKeyDown="CaptureShortcutKey" TextChanged="OnShortcutTextChanged" AutomationProperties.Name="Cancel shortcut"/>
+                  <Button Grid.Column="2" Style="{StaticResource Icon}" Content="&#xE8BB;" FontSize="10" Width="26" Height="26" Margin="4,0,0,0" ToolTip="Reset to Esc" Tag="CancelKeyBox" Click="ClearShortcut"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+            <TextBlock x:Name="ShortcutConflictText" Visibility="Collapsed" Style="{StaticResource Hint}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,14"
+                       Text="Click any box and press a key combination to remap. Tap (&lt;threshold) toggles hands-free recording; hold (≥threshold) uses push-to-talk."/>
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource Accent}" Text="{Binding ElementName=HoldThresholdSlider,Path=Value,StringFormat={}{0:0} ms}"/>
+              <TextBlock Text="Tap / hold threshold" Style="{StaticResource Field}" Margin="0"/>
+            </DockPanel>
+            <Slider x:Name="HoldThresholdSlider" Minimum="120" Maximum="600" SmallChange="10" LargeChange="50" TickFrequency="10" AutomationProperties.Name="Hold threshold milliseconds"/>
+            <Border Style="{StaticResource Divider}"/>
+            <CheckBox x:Name="SingleKeyDictationBox" Content="Enable optional single-key dictation" Margin="0,0,0,8"/>
+            <DockPanel Margin="0,0,0,6">
+              <ComboBox x:Name="VoicelineKeyBox" Width="180" DockPanel.Dock="Right" IsEnabled="{Binding ElementName=SingleKeyDictationBox,Path=IsChecked}"
+                        AutomationProperties.Name="Single-key dictation key"/>
+              <TextBlock Text="Single dictation key" Style="{StaticResource Field}" Margin="0" VerticalAlignment="Center"/>
+            </DockPanel>
+            <Border Style="{StaticResource Divider}"/>
             <DockPanel>
               <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource Accent}" Text="{Binding ElementName=QualitySlider,Path=Value,StringFormat={}{0:0}%}"/>
               <TextBlock Text="Screenshot quality" Style="{StaticResource Field}" Margin="0"/>
             </DockPanel>
             <Slider x:Name="QualitySlider" Minimum="35" Maximum="100" SmallChange="1" LargeChange="5" TickFrequency="1" AutomationProperties.Name="JPEG quality"/>
-             <TextBlock Style="{StaticResource Hint}" Text="Higher quality keeps small text clearer and sends a larger image."/>
-             <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,0"
-                        Text="Ctrl+Alt+S opens Synth’s capture overlay. After selecting an area, speak and press Left Shift to ask."/>
-           </StackPanel>
+            <TextBlock Style="{StaticResource Hint}" Text="Higher quality keeps small text clearer and sends a larger image. Screenshots are only captured when explicitly requested."/>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
+                       Text="In the screenshot overlay: R/W/F/A modes, Tab cycle, Arrows move (Shift 1px, Ctrl 32px), Backspace reset, Ctrl+C/S copy/save, Enter confirm, Esc cancel. Press Enter after speaking to send."/>
+          </StackPanel>
            <StackPanel x:Name="PetPage" Visibility="Collapsed">
              <CheckBox x:Name="ShowPet" Content="Show Synth over the active window" Margin="0,0,0,8"/>
             <CheckBox x:Name="HidePetFromCaptureBox" IsEnabled="{Binding ElementName=ShowPet,Path=IsChecked}"

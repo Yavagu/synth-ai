@@ -28,7 +28,7 @@ public partial class MainWindow
         _setupActive = true;
         _setupGeminiOnly = geminiOnly;
         _setupBusy = _setupBrowserOwned = false;
-        _voiceHook.Enabled = false;
+        _shortcuts.Enabled = false;
         Layout.IsEnabled = false;
         SetupOverlay.Visibility = Visibility.Visible;
         SetSetupStep(SetupStep.Welcome);
@@ -405,7 +405,7 @@ public partial class MainWindow
             {
                 SetupOverlay.Visibility = Visibility.Collapsed;
                 Layout.IsEnabled = true;
-                _voiceHook.Enabled = true;
+                _shortcuts.Enabled = true;
                 RefreshVoiceModeDock();
                 UpdateControls();
             }

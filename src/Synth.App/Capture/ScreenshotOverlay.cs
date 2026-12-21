@@ -16,7 +16,7 @@ namespace Synth.Capture;
 /// <summary>A desktop snapshot and a Synth-owned selection toolbar.</summary>
 internal sealed class ScreenshotOverlay : Window
 {
-    private enum CaptureMode { Rectangle, Freeform, Window }
+    private enum CaptureMode { Rectangle, Window, Freeform, EntireScreen }
     private static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(241, 173, 121));
     private static readonly Brush Ink = new SolidColorBrush(Color.FromRgb(242, 238, 232));
     private static readonly Brush Panel = new SolidColorBrush(Color.FromRgb(35, 39, 42));
@@ -135,12 +135,16 @@ internal sealed class ScreenshotOverlay : Window
     private Border CreateToolbar()
     {
         var bar = new WrapPanel();
-        AddMode(bar, "Rectangle", CaptureMode.Rectangle);
-        AddMode(bar, "Freeform", CaptureMode.Freeform);
-        AddMode(bar, "Window", CaptureMode.Window);
-        var full = ToolButton("Entire desktop", "Capture all monitors");
-        full.Click += (_, _) => Finish(new Int32Rect(0, 0, _desktop.Width, _desktop.Height), null);
-        bar.Children.Add(full);
+        AddMode(bar, "Rectangle (R)", CaptureMode.Rectangle);
+        AddMode(bar, "Window (W)", CaptureMode.Window);
+        AddMode(bar, "Freeform (F)", CaptureMode.Freeform);
+        AddMode(bar, "Entire screen (A)", CaptureMode.EntireScreen);
+        var copy = ToolButton("Copy", "Copy selection or screen (Ctrl+C)");
+        copy.Click += (_, _) => CopyCurrentSelection();
+        bar.Children.Add(copy);
+        var save = ToolButton("Save", "Save selection or screen (Ctrl+S)");
+        save.Click += (_, _) => SaveCurrentSelection();
+        bar.Children.Add(save);
         var close = ToolButton("Cancel", "Cancel capture (Esc)");
         close.Click += (_, _) => Close();
         bar.Children.Add(close);
@@ -151,7 +155,7 @@ internal sealed class ScreenshotOverlay : Window
         return new Border
         {
             Child = controls, Background = Panel, BorderBrush = Edge, BorderThickness = new Thickness(1),
-            Padding = new Thickness(8), CornerRadius = new CornerRadius(6), MaxWidth = 440,
+            Padding = new Thickness(8), CornerRadius = new CornerRadius(6), MaxWidth = 660,
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Cursor = Cursors.Arrow
         };
     }
@@ -197,17 +201,16 @@ internal sealed class ScreenshotOverlay : Window
     private void SelectMode(CaptureMode mode)
     {
         _mode = mode;
-        _keyboardStart = null;
-        _keyboardActive = false;
-        _dragging = false;
-        _outline.Visibility = _line.Visibility = Visibility.Collapsed;
-        SetShade();
-        _instructions.Text = mode switch
+        ResetSelection(updateInstructions: false);
+        if (mode == CaptureMode.EntireScreen)
         {
-            CaptureMode.Rectangle => "Drag a region, or use arrows and Enter to set both corners.",
-            CaptureMode.Window => "Click a window, or aim with the arrows and press Enter.",
-            _ => "Draw around the area you want to capture."
-        };
+            ShowOutline(new Rect(0, 0, Math.Max(0, _surface.ActualWidth), Math.Max(0, _surface.ActualHeight)));
+            _instructions.Text = $"{_desktop.Width} × {_desktop.Height} px · Enter to ask · Ctrl+C Copy · Ctrl+S Save · Esc Cancel";
+        }
+        else
+        {
+            _instructions.Text = DefaultModeHint(mode);
+        }
         for (int i = 0; i < _modeButtons.Count; i++)
         {
             bool selected = i == (int)mode;
@@ -216,10 +219,211 @@ internal sealed class ScreenshotOverlay : Window
         }
     }
 
+    private static string DefaultModeHint(CaptureMode mode) => mode switch
+    {
+        CaptureMode.Rectangle => "Drag or Arrows (8px · Shift 1px · Ctrl 32px) + Enter · Backspace reset · Tab mode · Ctrl+C/S · Esc",
+        CaptureMode.Window => "Click window or Arrows + Enter · R/W/F/A modes · Ctrl+C Copy · Ctrl+S Save · Esc Cancel",
+        CaptureMode.Freeform => "Draw around area · Backspace reset · Tab/R/W/A mode · Ctrl+C Copy · Ctrl+S Save · Esc Cancel",
+        CaptureMode.EntireScreen => "Entire screen selected · Enter or click to confirm · Ctrl+C Copy · Ctrl+S Save · Esc Cancel",
+        _ => "Esc to cancel"
+    };
+
+    private void ResetSelection(bool updateInstructions = true)
+    {
+        _keyboardStart = null;
+        _keyboardActive = false;
+        _dragging = false;
+        _points.Clear();
+        _line.Points = [];
+        _outline.Visibility = _line.Visibility = Visibility.Collapsed;
+        SetShade();
+        if (updateInstructions)
+        {
+            if (_mode == CaptureMode.EntireScreen)
+                ShowOutline(new Rect(0, 0, Math.Max(0, _surface.ActualWidth), Math.Max(0, _surface.ActualHeight)));
+            else
+                _instructions.Text = DefaultModeHint(_mode);
+        }
+    }
+
+    private (Int32Rect Bounds, Point[]? Polygon) CurrentSelectionOrFull()
+    {
+        if (_mode == CaptureMode.EntireScreen)
+            return (new Int32Rect(0, 0, _desktop.Width, _desktop.Height), null);
+        if (_mode == CaptureMode.Window && _keyboardActive && WindowBoundsAt(PointToScreen(_keyboardPoint)) is { } win)
+            return (win, null);
+        if (_mode == CaptureMode.Rectangle && _keyboardStart is Point start)
+        {
+            var pixels = PixelBounds([start, _keyboardPoint]);
+            if (pixels.Width >= 2 && pixels.Height >= 2) return (pixels, null);
+        }
+        if (_mode == CaptureMode.Freeform && _points.Count >= 3)
+        {
+            var pixels = PixelBounds(_points);
+            if (pixels.Width >= 2 && pixels.Height >= 2)
+                return (pixels, _points.Select(ToPixel).ToArray());
+        }
+        return (new Int32Rect(0, 0, _desktop.Width, _desktop.Height), null);
+    }
+
+    private BitmapSource RenderSelection(Int32Rect bounds, Point[]? polygon)
+    {
+        BitmapSource selection = new CroppedBitmap(_snapshot, bounds);
+        if (polygon != null)
+        {
+            var geometry = new StreamGeometry();
+            using (var ctx = geometry.Open())
+            {
+                ctx.BeginFigure(new Point(polygon[0].X - bounds.X, polygon[0].Y - bounds.Y), true, true);
+                ctx.PolyLineTo(polygon.Skip(1).Select(p => new Point(p.X - bounds.X, p.Y - bounds.Y)).ToArray(), true, false);
+            }
+            var visual = new DrawingVisual();
+            using (var draw = visual.RenderOpen())
+            {
+                draw.PushClip(geometry);
+                draw.DrawImage(selection, new Rect(0, 0, bounds.Width, bounds.Height));
+                draw.Pop();
+            }
+            var rendered = new RenderTargetBitmap(bounds.Width, bounds.Height, 96, 96, PixelFormats.Pbgra32);
+            rendered.Render(visual);
+            selection = rendered;
+        }
+        return selection;
+    }
+
+    private void CopyCurrentSelection()
+    {
+        try
+        {
+            var (bounds, polygon) = CurrentSelectionOrFull();
+            var bitmap = RenderSelection(bounds, polygon);
+            Clipboard.SetImage(bitmap);
+            _instructions.Text = $"Copied {bounds.Width} × {bounds.Height} px to clipboard.";
+        }
+        catch (Exception ex)
+        {
+            _instructions.Text = "Copy failed: " + ex.Message;
+        }
+    }
+
+    private void SaveCurrentSelection()
+    {
+        try
+        {
+            var (bounds, polygon) = CurrentSelectionOrFull();
+            var bitmap = RenderSelection(bounds, polygon);
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "Save screenshot",
+                Filter = "PNG Image|*.png|JPEG Image|*.jpg",
+                FileName = $"Synth-{DateTime.Now:yyyyMMdd-HHmmss}.png"
+            };
+            if (dialog.ShowDialog(this) != true) return;
+            BitmapEncoder encoder = System.IO.Path.GetExtension(dialog.FileName).Equals(".jpg", StringComparison.OrdinalIgnoreCase)
+                ? new JpegBitmapEncoder { QualityLevel = Math.Clamp(_quality, 1, 100) }
+                : new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using var stream = System.IO.File.Create(dialog.FileName);
+            encoder.Save(stream);
+            _instructions.Text = $"Saved {System.IO.Path.GetFileName(dialog.FileName)}.";
+        }
+        catch (Exception ex)
+        {
+            _instructions.Text = "Save failed: " + ex.Message;
+        }
+    }
+
+    private void CycleMode(int direction)
+    {
+        var values = Enum.GetValues<CaptureMode>();
+        int next = ((int)_mode + direction + values.Length) % values.Length;
+        SelectMode(values[next]);
+    }
+
     private void OnKey(object sender, KeyEventArgs e)
     {
+        var mods = Keyboard.Modifiers;
         if (e.Key == Key.Escape) { e.Handled = true; Close(); return; }
-        if (_dragging || _mode == CaptureMode.Freeform) return;
+
+        if ((mods & ModifierKeys.Control) != 0 && (mods & ModifierKeys.Alt) == 0)
+        {
+            if (e.Key == Key.C) { e.Handled = true; CopyCurrentSelection(); return; }
+            if (e.Key == Key.S) { e.Handled = true; SaveCurrentSelection(); return; }
+        }
+
+        if (e.Key == Key.Back)
+        {
+            e.Handled = true;
+            ResetSelection();
+            return;
+        }
+
+        if (e.Key == Key.Tab)
+        {
+            e.Handled = true;
+            CycleMode((mods & ModifierKeys.Shift) != 0 ? -1 : 1);
+            return;
+        }
+
+        if ((mods & (ModifierKeys.Control | ModifierKeys.Alt)) == 0)
+        {
+            CaptureMode? directMode = e.Key switch
+            {
+                Key.R => CaptureMode.Rectangle,
+                Key.W => CaptureMode.Window,
+                Key.F => CaptureMode.Freeform,
+                Key.A => CaptureMode.EntireScreen,
+                _ => null
+            };
+            if (directMode is CaptureMode targetMode)
+            {
+                e.Handled = true;
+                SelectMode(targetMode);
+                return;
+            }
+        }
+
+        if (e.Key == Key.Enter)
+        {
+            if (_mode == CaptureMode.EntireScreen)
+            {
+                e.Handled = true;
+                Finish(new Int32Rect(0, 0, _desktop.Width, _desktop.Height), null);
+                return;
+            }
+            if (_keyboardActive)
+            {
+                e.Handled = true;
+                if (_mode == CaptureMode.Window)
+                {
+                    if (WindowBoundsAt(PointToScreen(_keyboardPoint)) is { } window) Finish(window, null);
+                }
+                else if (_mode == CaptureMode.Rectangle)
+                {
+                    if (_keyboardStart is Point start)
+                    {
+                        var pixels = PixelBounds([start, _keyboardPoint]);
+                        if (pixels.Width >= 2 && pixels.Height >= 2) Finish(pixels, null);
+                    }
+                    else
+                    {
+                        _keyboardStart = _keyboardPoint;
+                        _instructions.Text = "Move to the opposite corner and press Enter · Backspace to reset.";
+                    }
+                }
+                return;
+            }
+            if (_mode == CaptureMode.Freeform && _points.Count >= 3)
+            {
+                e.Handled = true;
+                var pixels = PixelBounds(_points);
+                if (pixels.Width >= 2 && pixels.Height >= 2)
+                    Finish(pixels, _points.Select(ToPixel).ToArray());
+                return;
+            }
+        }
+
+        if (_dragging || _mode is CaptureMode.Freeform or CaptureMode.EntireScreen) return;
         int x = e.Key == Key.Left ? -1 : e.Key == Key.Right ? 1 : 0;
         int y = e.Key == Key.Up ? -1 : e.Key == Key.Down ? 1 : 0;
         if (x != 0 || y != 0)
@@ -227,31 +431,15 @@ internal sealed class ScreenshotOverlay : Window
             if (!_keyboardActive) _keyboardPoint = Mouse.GetPosition(_surface);
             _keyboardActive = true;
             _surface.Focus();
-            int step = (Keyboard.Modifiers & ModifierKeys.Shift) == 0 ? 12 : 2;
+            int step = (mods & ModifierKeys.Control) != 0 ? 32
+                : (mods & ModifierKeys.Shift) != 0 ? 1
+                : 8;
             _keyboardPoint = new Point(Math.Clamp(_keyboardPoint.X + x * step, 0, _surface.ActualWidth),
                 Math.Clamp(_keyboardPoint.Y + y * step, 0, _surface.ActualHeight));
             if (_mode == CaptureMode.Window) HighlightWindow(_keyboardPoint);
             else if (_keyboardStart is Point start) ShowOutline(new Rect(start, _keyboardPoint));
             else ShowOutline(new Rect(_keyboardPoint, new Size(5, 5)), false);
             e.Handled = true;
-        }
-        else if (_keyboardActive && _surface.IsKeyboardFocused && e.Key == Key.Enter)
-        {
-            e.Handled = true;
-            if (_mode == CaptureMode.Window)
-            {
-                if (WindowBoundsAt(PointToScreen(_keyboardPoint)) is { } window) Finish(window, null);
-            }
-            else if (_keyboardStart is Point start)
-            {
-                var pixels = PixelBounds([start, _keyboardPoint]);
-                if (pixels.Width >= 2 && pixels.Height >= 2) Finish(pixels, null);
-            }
-            else
-            {
-                _keyboardStart = _keyboardPoint;
-                _instructions.Text = "Move to the opposite corner and press Enter.";
-            }
         }
     }
 
@@ -260,6 +448,11 @@ internal sealed class ScreenshotOverlay : Window
         var point = e.GetPosition(_surface);
         _keyboardActive = false;
         _keyboardStart = null;
+        if (_mode == CaptureMode.EntireScreen)
+        {
+            Finish(new Int32Rect(0, 0, _desktop.Width, _desktop.Height), null);
+            return;
+        }
         if (_mode == CaptureMode.Window)
         {
             var screen = PointToScreen(point);
@@ -369,26 +562,7 @@ internal sealed class ScreenshotOverlay : Window
     {
         try
         {
-            BitmapSource selection = new CroppedBitmap(_snapshot, bounds);
-            if (polygon != null)
-            {
-                var geometry = new StreamGeometry();
-                using (var ctx = geometry.Open())
-                {
-                    ctx.BeginFigure(new Point(polygon[0].X - bounds.X, polygon[0].Y - bounds.Y), true, true);
-                    ctx.PolyLineTo(polygon.Skip(1).Select(p => new Point(p.X - bounds.X, p.Y - bounds.Y)).ToArray(), true, false);
-                }
-                var visual = new DrawingVisual();
-                using (var draw = visual.RenderOpen())
-                {
-                    draw.PushClip(geometry);
-                    draw.DrawImage(selection, new Rect(0, 0, bounds.Width, bounds.Height));
-                    draw.Pop();
-                }
-                var rendered = new RenderTargetBitmap(bounds.Width, bounds.Height, 96, 96, PixelFormats.Pbgra32);
-                rendered.Render(visual);
-                selection = rendered;
-            }
+            BitmapSource selection = RenderSelection(bounds, polygon);
             // Copy only after a selection succeeds; cancelling never touches the clipboard.
             Clipboard.SetImage(selection);
             var visualWhite = new DrawingVisual();

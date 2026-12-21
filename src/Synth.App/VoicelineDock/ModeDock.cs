@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Windows.Forms;
 using Synth.Core;
+using Synth.Input;
 
 namespace Synth.VoicelineDock;
 
@@ -15,7 +16,9 @@ internal sealed class ModeDock : Form
     ModeRow[] rows = [];
     bool expertise, canSwitch;
     int hover = None, pressed = None;
+    int focusedIndex = None;
     const int None = -1, Back = -2, CloseDock = -3;
+    public bool IsKeyboardActive { get; private set; }
     float ScaleFactor => DeviceDpi / 96f;
     int Pixels(int logical) => (int)Math.Round(logical * ScaleFactor);
 
@@ -66,6 +69,8 @@ internal sealed class ModeDock : Form
         if (!show)
         {
             expertise = false;
+            IsKeyboardActive = false;
+            focusedIndex = None;
             if (Visible) Hide();
             return;
         }
@@ -73,6 +78,105 @@ internal sealed class ModeDock : Form
         _ = Handle;
         LayoutDock();
         if (!Visible) Show();
+    }
+
+    public void BeginKeyboardNavigation()
+    {
+        if (!Visible || rows.Length == 0) return;
+        IsKeyboardActive = true;
+        int active = Array.FindIndex(rows, r => r.Active);
+        focusedIndex = active >= 0 ? active : 0;
+        Draw();
+    }
+
+    public void EndKeyboardNavigation()
+    {
+        if (!IsKeyboardActive) return;
+        IsKeyboardActive = false;
+        focusedIndex = None;
+        if (Visible && !IsDisposed) Draw();
+    }
+
+    /// <summary>Handles Esc for one-layer dismissal: Expertise → main list → close dock.</summary>
+    public bool HandleEscapeLayer()
+    {
+        if (!Visible) return false;
+        if (expertise)
+        {
+            expertise = false;
+            LayoutDock();
+            if (IsKeyboardActive && rows.Length > 0)
+            {
+                focusedIndex = Math.Clamp(focusedIndex, 0, rows.Length - 1);
+                Draw();
+            }
+            return true;
+        }
+        IsKeyboardActive = false;
+        focusedIndex = None;
+        dismiss();
+        return true;
+    }
+
+    public bool HandleNavigationKey(DockNavKey navKey)
+    {
+        if (!Visible || rows.Length == 0) return false;
+
+        int digit = navKey switch
+        {
+            DockNavKey.Digit1 => 0,
+            DockNavKey.Digit2 => 1,
+            DockNavKey.Digit3 => 2,
+            DockNavKey.Digit4 => 3,
+            DockNavKey.Digit5 => 4,
+            DockNavKey.Digit6 => 5,
+            DockNavKey.Digit7 => 6,
+            DockNavKey.Digit8 => 7,
+            DockNavKey.Digit9 => 8,
+            _ => -1
+        };
+        if (digit >= 0)
+        {
+            if (digit < rows.Length) SelectRow(digit);
+            return true;
+        }
+
+        switch (navKey)
+        {
+            case DockNavKey.Up or DockNavKey.Left or DockNavKey.TabPrev:
+                focusedIndex = focusedIndex < 0 ? rows.Length - 1 : (focusedIndex - 1 + rows.Length) % rows.Length;
+                Draw();
+                return true;
+            case DockNavKey.Down or DockNavKey.Right or DockNavKey.TabNext:
+                focusedIndex = focusedIndex < 0 ? 0 : (focusedIndex + 1) % rows.Length;
+                Draw();
+                return true;
+            case DockNavKey.Confirm:
+                if (focusedIndex >= 0 && focusedIndex < rows.Length)
+                    SelectRow(focusedIndex);
+                return true;
+            case DockNavKey.Cancel:
+                return HandleEscapeLayer();
+            default:
+                return false;
+        }
+    }
+
+    private void SelectRow(int index)
+    {
+        if (!Clickable(index)) return;
+        if (rows[index].Mode == null)
+        {
+            expertise = true;
+            LayoutDock();
+            focusedIndex = rows.Length > 0 ? 0 : None;
+            Draw();
+            return;
+        }
+        expertise = false;
+        IsKeyboardActive = false;
+        focusedIndex = None;
+        activate(rows[index].Mode!.Value);
     }
 
     void LayoutDock()
@@ -108,8 +212,9 @@ internal sealed class ModeDock : Form
     void Draw()
     {
         var layout = new ModeLayout(expertise, rows.Length);
+        int highlight = hover != None ? hover : (IsKeyboardActive ? focusedIndex : None);
         surface!.Present(Handle, Location, bitmap => ModeArtwork.Draw(bitmap, ScaleFactor, layout,
-            rows, canSwitch, hover, hover == Back, hover == CloseDock));
+            rows, canSwitch, highlight, hover == Back, hover == CloseDock, IsKeyboardActive ? focusedIndex : None));
     }
 
     int HitTest(Point point)

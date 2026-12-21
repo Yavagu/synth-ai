@@ -17,22 +17,24 @@ public partial class MainWindow
         catch { }
     }
 
-    private async Task RunWebAsync(InputKind kind, byte[]? screenshot, string? screenshotAppId)
+    private async Task RunWebAsync(InputKind kind, byte[]? screenshot, string? screenshotAppId, nint targetHwnd = 0)
     {
         StopSpeech();
         HideNotice();
         using var job = new CancellationTokenSource();
         _job = job;
         var token = job.Token;
+        bool includeImage = kind is InputKind.AskWithScreenshot or InputKind.Screenshot;
         _screenshotSession = kind == InputKind.Screenshot;
-        _usingHotkey = kind is InputKind.Hotkey or InputKind.Screenshot;
+        _usingHotkey = kind is InputKind.AskNoScreenshot or InputKind.AskWithScreenshot or InputKind.Screenshot;
         _showDictationPet = kind == InputKind.Dictate;
+        _shortcuts.VoiceRecordingActive = kind != InputKind.Compose;
         var prefs = _prefs;
         ChatBlock? block = null;
         try
         {
             string? appId = prefs.Mode != SynthMode.ChatGPT ? null :
-                kind == InputKind.Hotkey ? WindowCapture.ForegroundAppId() :
+                kind == InputKind.AskWithScreenshot ? WindowCapture.ForegroundAppId(targetHwnd) :
                 kind == InputKind.Screenshot ? screenshotAppId : null;
             AppChat? appChat = appId == null ? null : AppChatStore.Get(appId);
             if (kind == InputKind.Compose && prefs.Mode == SynthMode.ChatGPT &&
@@ -42,15 +44,20 @@ public partial class MainWindow
                 appChat = selected.Chat;
             }
             string channel = _usingHotkey || appId != null ? "synth" : "compose";
-            byte[]? image = kind == InputKind.Compose ? _attachment : screenshot;
+            byte[]? image = kind == InputKind.Compose ? _attachment : (includeImage ? screenshot : null);
             string question = Draft.Text.Trim();
 
             if (kind != InputKind.Compose)
             {
-                Task<byte[]>? capture = kind == InputKind.Hotkey ? WindowCapture.CaptureAsync(prefs.Quality, token) : null;
-                SetPhase(PetState.Loading, kind == InputKind.Screenshot ? "Selection captured. Preparing microphone…" : "");
+                Task<byte[]>? capture = kind == InputKind.AskWithScreenshot
+                    ? WindowCapture.CaptureAsync(prefs.Quality, token, targetHwnd)
+                    : null;
+                SetPhase(PetState.Loading, kind == InputKind.Screenshot
+                    ? "Selection captured. Preparing microphone…"
+                    : includeImage ? "Capturing active window. Preparing microphone…" : "Preparing microphone…");
+                _recording.TryMarkListening();
                 question = await BrowserTranscribeAsync(prefs, token, appId, appChat?.Url);
-                if (capture != null) image = await capture;
+                if (capture != null && includeImage) image = await capture;
                 if (!_usingHotkey)
                 {
                     Draft.SelectedText = (Draft.SelectionStart > 0 &&
@@ -72,9 +79,11 @@ public partial class MainWindow
                 if (appChat != null) await ShowAppChatAsync(appChat.LocalChatId, prefs.SaveHistory);
             }
 
+            _recording.TryMarkProcessing();
             SetPhase(PetState.Thinking, $"Waiting for {AssistantName}…");
-            block = AddQuestion(question, image, AssistantName);
-            var answer = await AskBrowserAsync(question, image, prefs, token, channel, appId, appChat);
+            byte[]? sentImage = includeImage || kind == InputKind.Compose ? image : null;
+            block = AddQuestion(question, sentImage, AssistantName);
+            var answer = await AskBrowserAsync(question, sentImage, prefs, token, channel, appId, appChat);
             token.ThrowIfCancellationRequested();
             var turn = new Turn(question, answer, prefs.Mode.ToString(), prefs.Mode.ToString(),
                 DateTimeOffset.Now);
@@ -100,6 +109,8 @@ public partial class MainWindow
         catch (Exception ex)
         {
             var cancelled = token.IsCancellationRequested;
+            if (cancelled && kind == InputKind.Screenshot && ReferenceEquals(_attachment, screenshot))
+                SetAttachment(null);
             var message = cancelled ? "Stopped" : Describe(ex);
             block?.Interrupt(message);
             if (!cancelled && kind == InputKind.Screenshot && screenshot != null)
@@ -123,7 +134,9 @@ public partial class MainWindow
         }
         finally
         {
-            _voiceHook.ScreenshotListening = false;
+            _shortcuts.ScreenshotListening = false;
+            _shortcuts.VoiceRecordingActive = false;
+            _recording.Reset();
             _pet.SetMicrophoneMeter(null);
             _job = null;
             _usingHotkey = false;
@@ -202,7 +215,7 @@ public partial class MainWindow
             VoiceCue("start");
             browserCueActive = true;
             await release.Task.WaitAsync(TimeSpan.FromSeconds(175), ct);
-            _voiceHook.ScreenshotListening = false;
+            _shortcuts.ScreenshotListening = false;
             VoiceCue("stop");
             browserCueActive = false;
             SetPhase(PetState.Transcribing);
@@ -216,7 +229,7 @@ public partial class MainWindow
                     !(_usingHotkey && !_screenshotSession && release.Task.IsCompleted))
         {
             if (browserCueActive) { VoiceCue("stop"); browserCueActive = false; }
-            _voiceHook.ScreenshotListening = false;
+            _shortcuts.ScreenshotListening = false;
             if (microphoneMayBeLive)
             {
                 await _browser.Close();
@@ -252,7 +265,7 @@ public partial class MainWindow
                 try { await _browser.Close(); }
                 catch { }
             }
-            _voiceHook.ScreenshotListening = false;
+            _shortcuts.ScreenshotListening = false;
             _release = null;
             _recorder = null;
         }

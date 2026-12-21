@@ -22,7 +22,7 @@ internal static class ModeArtwork
     static Color Gray(int value) => Color.FromArgb(value, value, value);
 
     public static void Draw(Bitmap bitmap, float scale, ModeLayout layout, ModeRow[] rows,
-        bool enabled, int hover, bool backHot, bool closeHot)
+        bool enabled, int hover, bool backHot, bool closeHot, int focusedIndex = -1)
     {
         using var g = Graphics.FromImage(bitmap);
         g.Clear(Color.Transparent);
@@ -88,12 +88,13 @@ internal static class ModeArtwork
             var box = layout.Row(i);
             float cy = box.Top + box.Height / 2;
             bool hot = i == hover && (row.Mode == null || enabled && !row.Active);
-            if (row.Active || hot)
-                Panel(box, 5, row.Active ? Color.FromArgb(62, 48, 39) : Gray(46), row.Active ? 87 : 0);
-            int tone = !enabled && !row.Active && row.Mode != null ? 134 : row.Active || hot ? 255 : 222;
+            if (row.Active || hot || i == focusedIndex)
+                Panel(box, 5, row.Active ? Color.FromArgb(62, 48, 39) : Gray(46), i == focusedIndex ? 190 : row.Active ? 87 : 0);
+            int tone = !enabled && !row.Active && row.Mode != null ? 134 : row.Active || hot || i == focusedIndex ? 255 : 222;
             if (layout.Expertise)
             {
-                Text(row.Title, label, tone, 28, cy, w - 118);
+                if (i < 9) Text($"{i + 1}", small, 145, 22, cy, 16, true);
+                Text(row.Title, label, tone, 40, cy, w - 130);
                 var button = new RectangleF(w - 82, cy - 12, 56, 24);
                 if (!row.Active) Panel(button, 12, Gray(hot ? 240 : 39), hot ? 0 : 63);
                 Text(row.Active ? "Active" : "Switch", small, hot ? 18 : tone, button.X, cy, button.Width, true);
@@ -117,6 +118,8 @@ internal static class ModeArtwork
             }
             Text(row.Title, label, tone, 62, cy - 9, 144);
             Text(row.Subtitle, small, row.Active ? 190 : 154, 62, cy + 9, 148);
+            if (i < 9 && !row.Active && row.Mode != null)
+                Text($"{i + 1}", small, 128, 223, cy, 16, true);
             if (row.Active)
             {
                 ink.Color = Gray(247);

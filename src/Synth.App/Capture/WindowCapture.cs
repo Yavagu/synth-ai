@@ -13,9 +13,9 @@ namespace Synth.Capture;
 
 public static class WindowCapture
 {
-    public static string ForegroundAppId()
+    public static string ForegroundAppId(IntPtr targetWindow = default)
     {
-        var window = GetForegroundWindow();
+        var window = targetWindow != IntPtr.Zero ? targetWindow : GetForegroundWindow();
         if (window == IntPtr.Zero || window == GetDesktopWindow() || window == GetShellWindow() ||
             GetWindowThreadProcessId(window, out var pid) == 0)
             throw new InvalidOperationException("Focus an app window before using the shortcut.");
@@ -44,11 +44,11 @@ public static class WindowCapture
     private static readonly Lazy<ImageCodecInfo> Jpeg = new(() =>
         ImageCodecInfo.GetImageEncoders().First(codec => codec.FormatID == ImageFormat.Jpeg.Guid));
 
-    public static async Task<byte[]> CaptureAsync(int quality, CancellationToken token)
+    public static async Task<byte[]> CaptureAsync(int quality, CancellationToken token, IntPtr targetWindow = default)
     {
         token.ThrowIfCancellationRequested();
         // Snapshot identity on the caller's thread, before the pet appears or focus moves.
-        IntPtr target = GetForegroundWindow();
+        IntPtr target = targetWindow != IntPtr.Zero ? targetWindow : GetForegroundWindow();
         if (target == IntPtr.Zero || target == GetDesktopWindow() || target == GetShellWindow())
             throw new InvalidOperationException("Focus an app window before using the shortcut.");
         uint threadId = GetWindowThreadProcessId(target, out uint processId);

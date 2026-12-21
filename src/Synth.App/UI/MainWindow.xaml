@@ -131,18 +131,12 @@
               <pet:RabbitView x:Name="Mascot" Width="76" Height="76" HorizontalAlignment="Left"/>
               <TextBlock x:Name="WelcomeHeading" Text="What are we looking at?" FontSize="29" FontFamily="{StaticResource HeadingFont}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,16"/>
               <Border x:Name="ShortcutHint" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,8">
-                <DockPanel>
-                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0">
-                    <TextBlock Text="Hold" Foreground="{StaticResource Subtle}" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                    <StackPanel x:Name="Keycaps" Orientation="Horizontal" VerticalAlignment="Center"/>
-                  </StackPanel>
-                  <TextBlock Text="Ask about the active window" Foreground="{StaticResource Ink}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                </DockPanel>
+                <StackPanel x:Name="ShortcutList"/>
               </Border>
               <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
                 <Button x:Name="CaptureButton" Style="{StaticResource Ghost}" Click="OnCapture" HorizontalContentAlignment="Stretch" Padding="0,8">
                   <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Text="Ctrl+Alt+S" FontFamily="Consolas" Margin="12,0,0,0"/>
+                    <TextBlock x:Name="CaptureShortcutLabel" DockPanel.Dock="Right" Text="Ctrl+Alt+S" FontFamily="Consolas" Margin="12,0,0,0"/>
                     <TextBlock Text="Select part of the screen" TextWrapping="Wrap" Foreground="{StaticResource Ink}"/>
                   </DockPanel>
                 </Button>

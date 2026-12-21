@@ -342,10 +342,39 @@ public partial class PetWindow : Window
             : null);
     }
 
+    public void SetImageStatus(bool? includeImage)
+    {
+        if (includeImage is not bool hasImage)
+        {
+            ImageBadge.Visibility = Visibility.Collapsed;
+            return;
+        }
+        ImageBadge.Visibility = Visibility.Visible;
+        if (hasImage)
+        {
+            ImageBadge.Background = new SolidColorBrush(Color.FromRgb(51, 41, 35));
+            ImageBadge.BorderBrush = new SolidColorBrush(Color.FromRgb(105, 82, 67));
+            ImageBadgeIcon.Text = "\uEB9F";
+            ImageBadgeIcon.Foreground = new SolidColorBrush(Color.FromRgb(241, 173, 121));
+            ImageBadgeText.Text = "Image attached";
+            ImageBadgeText.Foreground = new SolidColorBrush(Color.FromRgb(241, 173, 121));
+        }
+        else
+        {
+            ImageBadge.Background = new SolidColorBrush(Color.FromRgb(42, 46, 49));
+            ImageBadge.BorderBrush = new SolidColorBrush(Color.FromRgb(79, 84, 88));
+            ImageBadgeIcon.Text = "\uE720";
+            ImageBadgeIcon.Foreground = new SolidColorBrush(Color.FromRgb(208, 200, 192));
+            ImageBadgeText.Text = "Voice only";
+            ImageBadgeText.Foreground = new SolidColorBrush(Color.FromRgb(208, 200, 192));
+        }
+    }
+
     public void Dismiss()
     {
         _autoHide.Stop();
         StopTyping();
+        ImageBadge.Visibility = Visibility.Collapsed;
         if (!IsVisible || _leaving) return;
         _leaving = true;
         int transition = ++_transition;

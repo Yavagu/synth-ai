@@ -49,7 +49,19 @@ public sealed record Preferences
     public string Prompt { get; init; } = DefaultPrompt;
 
     // Synth capture, voice & pet (from Bunny AI)
-    public string Hotkey { get; init; } = "Ctrl+Shift+Space";
+    public const int CurrentShortcutSchemaVersion = 1;
+    public int ShortcutSchemaVersion { get; init; }
+    public ShortcutPreset ShortcutPreset { get; init; } = ShortcutPreset.Standard;
+    public string Hotkey { get; init; } = ShortcutCatalog.DefaultAskWithScreenshot;
+    public string DictateHotkey { get; init; } = ShortcutCatalog.DefaultDictate;
+    public string AskHotkey { get; init; } = ShortcutCatalog.DefaultAsk;
+    public string AskWithScreenshotHotkey { get; init; } = ShortcutCatalog.DefaultAskWithScreenshot;
+    public string ScreenshotHotkey { get; init; } = ShortcutCatalog.DefaultScreenshot;
+    public string ModeDockHotkey { get; init; } = ShortcutCatalog.DefaultModeDock;
+    public string CancelHotkey { get; init; } = ShortcutCatalog.DefaultCancel;
+    public bool EnableSingleKeyDictation { get; init; }
+    public int HoldThresholdMs { get; init; } = ShortcutCatalog.DefaultHoldThresholdMs;
+    public bool ShortcutsPaused { get; init; }
     public int Quality { get; init; } = 85;
     public string Microphone { get; init; } = "";
     public string ModelFile { get; init; } = "";
@@ -144,6 +156,42 @@ public sealed record Preferences
         var endpoint = string.IsNullOrWhiteSpace(Endpoint) ? "http://localhost:20128/v1" : Endpoint;
         EndpointRoot(endpoint);
 
+        // Migrate legacy shortcut settings (schema 0 -> 1) without losing custom bindings.
+        string dictate = DictateHotkey;
+        string ask = AskHotkey;
+        string askShot = AskWithScreenshotHotkey;
+        string screenshot = ScreenshotHotkey;
+        string modeDock = ModeDockHotkey;
+        string cancel = CancelHotkey;
+        bool singleKey = EnableSingleKeyDictation;
+        int threshold = HoldThresholdMs;
+        var preset = Enum.IsDefined(ShortcutPreset) ? ShortcutPreset : ShortcutPreset.Standard;
+
+        if (ShortcutSchemaVersion < CurrentShortcutSchemaVersion)
+        {
+            bool customLegacyHotkey = !string.IsNullOrWhiteSpace(Hotkey) &&
+                !string.Equals(Hotkey.Trim(), ShortcutCatalog.LegacyAskWithScreenshot, StringComparison.OrdinalIgnoreCase);
+            askShot = customLegacyHotkey ? Hotkey.Trim() : ShortcutCatalog.DefaultAskWithScreenshot;
+            dictate = ShortcutCatalog.DefaultDictate;
+            ask = ShortcutCatalog.DefaultAsk;
+            screenshot = ShortcutCatalog.DefaultScreenshot;
+            modeDock = ShortcutCatalog.DefaultModeDock;
+            cancel = ShortcutCatalog.DefaultCancel;
+            // Preserve custom single-key dictation preference if user explicitly changed away from default.
+            singleKey = Configured && VoicelineKey != Trigger.RightShift;
+            threshold = ShortcutCatalog.DefaultHoldThresholdMs;
+            preset = ShortcutPreset.Standard;
+        }
+
+        dictate = string.IsNullOrWhiteSpace(dictate) ? "" : ShortcutCatalog.Normalize(dictate);
+        ask = string.IsNullOrWhiteSpace(ask) ? "" : ShortcutCatalog.Normalize(ask);
+        askShot = string.IsNullOrWhiteSpace(askShot) ? "" : ShortcutCatalog.Normalize(askShot);
+        screenshot = string.IsNullOrWhiteSpace(screenshot) ? "" : ShortcutCatalog.Normalize(screenshot);
+        modeDock = string.IsNullOrWhiteSpace(modeDock) ? "" : ShortcutCatalog.Normalize(modeDock);
+        cancel = string.IsNullOrWhiteSpace(cancel) ? ShortcutCatalog.DefaultCancel : ShortcutCatalog.Normalize(cancel, ShortcutCatalog.DefaultCancel);
+        threshold = Math.Clamp(threshold <= 0 ? ShortcutCatalog.DefaultHoldThresholdMs : threshold,
+            ShortcutCatalog.MinHoldThresholdMs, ShortcutCatalog.MaxHoldThresholdMs);
+
         return this with
         {
             Mode = Enum.IsDefined(Mode) ? Mode : SynthMode.OmniRoute,
@@ -151,7 +199,17 @@ public sealed record Preferences
             Endpoint = endpoint,
             Model = string.IsNullOrWhiteSpace(Model) ? "openai/gpt-4o-mini" : Model.Trim(),
             Prompt = Prompt ?? DefaultPrompt,
-            Hotkey = string.IsNullOrWhiteSpace(Hotkey) ? "Ctrl+Shift+Space" : Hotkey.Trim(),
+            ShortcutSchemaVersion = CurrentShortcutSchemaVersion,
+            ShortcutPreset = preset,
+            Hotkey = string.IsNullOrWhiteSpace(askShot) ? ShortcutCatalog.DefaultAskWithScreenshot : askShot,
+            DictateHotkey = dictate,
+            AskHotkey = ask,
+            AskWithScreenshotHotkey = askShot,
+            ScreenshotHotkey = screenshot,
+            ModeDockHotkey = modeDock,
+            CancelHotkey = cancel,
+            EnableSingleKeyDictation = singleKey,
+            HoldThresholdMs = threshold,
             Quality = Math.Clamp(Quality, 35, 100),
             Language = string.IsNullOrWhiteSpace(Language) ? "Auto" : Language,
             PetScale = double.IsFinite(PetScale) ? Math.Clamp(PetScale, .7, 1.5) : 1,

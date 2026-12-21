@@ -2,6 +2,7 @@ using System.Media;
 using System.Windows;
 using Synth.Browser;
 using Synth.Input;
+using Synth.Pet;
 using Synth.VoicelineDock;
 
 namespace Synth.UI;
@@ -18,6 +19,121 @@ public partial class MainWindow
     private int _voicePipeRevision;
     private readonly Dictionary<string, SoundPlayer> _voiceSounds = [];
 
+    private void OnShortcutEvent(ShortcutEvent ev)
+    {
+        if (_quitting || _settings != null || _pauseMenu.Checked) return;
+
+        switch (ev.Action)
+        {
+            case ShortcutAction.ToggleModeDock:
+                ToggleVoiceModeDock(openWithKeyboard: true);
+                return;
+
+            case ShortcutAction.ScreenshotSelect:
+                if (_voiceBusy || _job != null || _snipping) return;
+                _ = CaptureScreenshotAsync();
+                return;
+
+            case ShortcutAction.Dictate:
+                if (_voiceBusy)
+                {
+                    if (!_voiceHold)
+                    {
+                        if (_voiceStage == Stage.Loading) _voiceCts?.Cancel();
+                        else if (_voiceStage == Stage.Recording) _voiceFinish?.TrySetResult(true);
+                    }
+                    return;
+                }
+                if (!CanNavigate || _snipping) return;
+                _voiceHold = false;
+                _recording.TryBegin(ShortcutAction.Dictate, includeImage: false, RecordingTriggerMode.TapToggle, Environment.TickCount64);
+                _voiceTarget = Paste.Target.Capture(ev.ForegroundWindow);
+                _ = DictateVoicelineAsync(_voiceTarget);
+                return;
+
+            case ShortcutAction.AskNoScreenshot:
+            case ShortcutAction.AskWithScreenshot:
+                if (_job != null && _usingHotkey && !_screenshotSession)
+                {
+                    if (_recording.ActiveAction == ev.Action && _recording.IsHandsFree)
+                        _release?.TrySetResult();
+                    return;
+                }
+                if (!CanNavigate || _snipping) return;
+                var kind = ev.IncludeImage ? InputKind.AskWithScreenshot : InputKind.AskNoScreenshot;
+                _recording.TryBegin(ev.Action, ev.IncludeImage, RecordingTriggerMode.TapToggle, Environment.TickCount64);
+                _ = RunAsync(kind, targetHwnd: ev.ForegroundWindow);
+                return;
+        }
+    }
+
+    private void OnShortcutHoldPromoted(ShortcutAction action)
+    {
+        if (action == ShortcutAction.Dictate && _voiceBusy)
+        {
+            _voiceHold = true;
+            _recording.PromoteToHold();
+            if (_voiceStage == Stage.Recording)
+                SetVoiceStage(Stage.Recording, "Listening · release to finish");
+            return;
+        }
+
+        if (action is ShortcutAction.AskNoScreenshot or ShortcutAction.AskWithScreenshot && _usingHotkey && !_screenshotSession)
+        {
+            _recording.PromoteToHold();
+            if (_phase == PetState.Listening)
+                _pet.Present(PetState.Listening, ListeningHint());
+            UpdateControls();
+        }
+    }
+
+    private void OnShortcutReleased(ShortcutAction action, bool wasHold)
+    {
+        if (action == ShortcutAction.Dictate && _voiceBusy)
+        {
+            if (wasHold)
+            {
+                if (_voiceStage == Stage.Loading) _voiceCts?.Cancel();
+                else if (_voiceStage == Stage.Recording) _voiceFinish?.TrySetResult(true);
+            }
+            else
+            {
+                _voiceHold = false;
+                _recording.ClassifyRelease(0, _prefs.HoldThresholdMs);
+                if (_voiceStage == Stage.Recording)
+                    SetVoiceStage(Stage.Recording, $"Listening · press {_prefs.DictateHotkey} to finish");
+            }
+            return;
+        }
+
+        if (action is ShortcutAction.AskNoScreenshot or ShortcutAction.AskWithScreenshot && _usingHotkey && !_screenshotSession)
+        {
+            if (wasHold)
+            {
+                _release?.TrySetResult();
+            }
+            else
+            {
+                _recording.ClassifyRelease(0, _prefs.HoldThresholdMs);
+                if (_phase == PetState.Listening)
+                    _pet.Present(PetState.Listening, ListeningHint());
+                UpdateControls();
+            }
+        }
+    }
+
+    private void OnDockNavigationKey(DockNavKey navKey)
+    {
+        if (_quitting || !_modeDock.Visible)
+        {
+            _shortcuts.ModeDockListening = false;
+            return;
+        }
+        bool handled = _modeDock.HandleNavigationKey(navKey);
+        if (handled && (!_modeDock.Visible || !_modeDock.IsKeyboardActive))
+            _shortcuts.ModeDockListening = false;
+    }
+
     private void OnVoiceGesture(Gesture gesture, nint target)
     {
         if (_quitting || _settings != null) return;
@@ -25,24 +141,30 @@ public partial class MainWindow
         {
             if (_screenshotSession && _release != null)
             {
-                _voiceHook.ScreenshotListening = false;
+                _shortcuts.ScreenshotListening = false;
                 _release.TrySetResult();
             }
             return;
         }
-        if (_screenshotSession)
+        if (gesture == Gesture.Cancel)
         {
-            if (gesture == Gesture.Cancel) Cancel();
+            // One-layer Esc dismissal: Mode Dock -> active interaction/recording -> nothing.
+            if (_modeDock.IsKeyboardActive && _modeDock.HandleEscapeLayer())
+            {
+                _shortcuts.ModeDockListening = _modeDock.IsKeyboardActive;
+                return;
+            }
+            if (_screenshotSession || _voiceBusy || _job != null || _speaking)
+            {
+                Cancel();
+                return;
+            }
             return;
         }
-        if (gesture == Gesture.ModeDock)
-        {
-            ToggleVoiceModeDock();
-            return;
-        }
+        if (_screenshotSession) return;
         if (_voiceBusy)
         {
-            bool cancel = gesture == Gesture.Cancel || gesture == Gesture.Interruption && _voiceHold;
+            bool cancel = gesture == Gesture.Interruption && _voiceHold;
             bool finish = _voiceHold && gesture == Gesture.Release ||
                           !_voiceHold && gesture is Gesture.Tap or Gesture.Hold;
             if (!cancel && !finish) return;
@@ -53,6 +175,8 @@ public partial class MainWindow
         if (gesture is not (Gesture.Tap or Gesture.Hold)) return;
         if (!CanNavigate || _snipping) return;
         _voiceHold = gesture == Gesture.Hold;
+        _recording.TryBegin(ShortcutAction.Dictate, includeImage: false,
+            _voiceHold ? RecordingTriggerMode.PushToTalk : RecordingTriggerMode.TapToggle, Environment.TickCount64);
         _voiceTarget = Paste.Target.Capture(target);
         _ = DictateVoicelineAsync(_voiceTarget);
     }
@@ -67,11 +191,19 @@ public partial class MainWindow
     private void RefreshVoiceModeDock()
     {
         if (_quitting || _modeDock.IsDisposed) return;
-        _modeDock.Display(_prefs.ShowModeDock && !_setupActive && !_setupClosing,
-            !_voiceBusy && _job == null && _settings == null);
+        bool show = _prefs.ShowModeDock && !_setupActive && !_setupClosing;
+        _modeDock.Display(show, !_voiceBusy && _job == null && _settings == null);
+        if (!show) _shortcuts.ModeDockListening = false;
     }
 
-    private void ToggleVoiceModeDock()
+    private void HideVoiceModeDock()
+    {
+        _shortcuts.ModeDockListening = false;
+        if (!_prefs.ShowModeDock) return;
+        ToggleVoiceModeDock(openWithKeyboard: false);
+    }
+
+    private void ToggleVoiceModeDock(bool openWithKeyboard = false)
     {
         try
         {
@@ -79,6 +211,16 @@ public partial class MainWindow
             next.Save();
             _prefs = next;
             RefreshVoiceModeDock();
+            if (next.ShowModeDock && openWithKeyboard)
+            {
+                _modeDock.BeginKeyboardNavigation();
+                _shortcuts.ModeDockListening = true;
+            }
+            else
+            {
+                _modeDock.EndKeyboardNavigation();
+                _shortcuts.ModeDockListening = false;
+            }
         }
         catch (Exception ex) { Notify("Could not change the mode dock: " + ex.Message, true); }
     }
@@ -234,6 +376,8 @@ public partial class MainWindow
             _voiceRecording = _voiceBusy = false;
             _voiceFinish = null;
             _voiceCts = null;
+            _shortcuts.VoiceRecordingActive = false;
+            _recording.Reset();
             if (!_quitting)
             {
                 SetVoiceStage(pasted ? Stage.Complete : Stage.Idle, pasted ? "Paste sent" : "Ready",

@@ -13,7 +13,7 @@ namespace Synth.UI;
 
 public partial class MainWindow
 {
-    private enum InputKind { Hotkey, Screenshot, Dictate, Compose }
+    private enum InputKind { AskNoScreenshot, AskWithScreenshot, Screenshot, Dictate, Compose }
 
     private CancellationTokenSource? _job;
     private TaskCompletionSource? _release;
@@ -61,16 +61,14 @@ public partial class MainWindow
         finally { _snipping = false; }
     }
 
-    private void OnPressed()
-    {
-        if (_quitting || !CanNavigate || _settings != null || _pauseMenu.Checked) return;
-        _ = RunAsync(InputKind.Hotkey);
-    }
-
     private void SetPhase(PetState phase, string content = "")
     {
         _phase = phase;
-        if (_usingHotkey || _showDictationPet) _pet.Present(phase, content);
+        if (_usingHotkey || _showDictationPet)
+        {
+            _pet.SetImageStatus(_usingHotkey ? _recording.IncludeImage || _screenshotSession : false);
+            _pet.Present(phase, content);
+        }
         if (phase == PetState.Listening && _recorder is { } recorder)
             _pet.SetMicrophoneMeter(() => recorder.Level);
         else
@@ -81,7 +79,7 @@ public partial class MainWindow
     private void ScreenshotMicrophoneReady()
     {
         if (!_screenshotSession) return;
-        _voiceHook.ScreenshotListening = true;
+        _shortcuts.ScreenshotListening = true;
         UpdateControls();
     }
 
@@ -92,10 +90,21 @@ public partial class MainWindow
         _ => "OmniRoute"
     };
 
-    private string ListeningHint() => _screenshotSession
-        ? $"Left Shift to ask · Esc to cancel\nSelection will be sent to {AssistantName}."
-        : _usingHotkey ? $"Release to ask {AssistantName} about this window."
-        : "Select ✓ in the composer when finished.";
+    private string ListeningHint()
+    {
+        if (_screenshotSession)
+            return $"Enter to ask · Esc to cancel\nSelection will be sent to {AssistantName}.";
+        if (_usingHotkey)
+        {
+            string key = _recording.IncludeImage ? _prefs.AskWithScreenshotHotkey : _prefs.AskHotkey;
+            string context = _recording.IncludeImage ? "with active window" : "voice only";
+            string action = _recording.TriggerMode == RecordingTriggerMode.PushToTalk
+                ? "Release to ask"
+                : $"Press {key} again or release to ask";
+            return $"{action} ({context}) · Esc to cancel";
+        }
+        return "Select ✓ in the composer when finished.";
+    }
 
     private void UpdateControls()
     {
@@ -116,8 +125,9 @@ public partial class MainWindow
         string status = _phase switch
         {
             PetState.Loading => "Preparing microphone…",
-            PetState.Listening => _screenshotSession ? "Listening · Left Shift to ask" :
-                _usingHotkey ? "Listening · Release to ask" : "Listening · Select ✓ to finish",
+            PetState.Listening => _screenshotSession ? "Listening · Enter to ask" :
+                _usingHotkey ? (_recording.IncludeImage ? "Listening · With window image" : "Listening · Voice only")
+                : "Listening · Select ✓ to finish",
             PetState.Transcribing => "Transcribing…",
             PetState.Thinking => $"Waiting for {AssistantName}…",
             PetState.Responding => "Replying…",
@@ -142,14 +152,19 @@ public partial class MainWindow
         RefreshVoiceModeDock();
     }
 
-    private async Task RunAsync(InputKind kind, byte[]? screenshot = null, string? screenshotAppId = null)
+    private async Task RunAsync(InputKind kind, byte[]? screenshot = null, string? screenshotAppId = null, nint targetHwnd = 0)
     {
-        if (!CanNavigate || _quitting || _settings != null) return;
+        if (!CanNavigate || _quitting || _settings != null)
+        {
+            _recording.Reset();
+            return;
+        }
         if (kind == InputKind.Compose && string.IsNullOrWhiteSpace(Draft.Text) && _attachment == null) return;
         if (kind != InputKind.Compose &&
             (_prefs.Mode == SynthMode.OmniRoute || _prefs.Transcription == TranscriptionSource.LocalWhisper) &&
             !HasModel)
         {
+            _recording.Reset();
             if (kind == InputKind.Dictate) Settings(voice: true);
             else
             {
@@ -161,7 +176,7 @@ public partial class MainWindow
         }
         if (_prefs.Mode != SynthMode.OmniRoute)
         {
-            await RunWebAsync(kind, screenshot, screenshotAppId);
+            await RunWebAsync(kind, screenshot, screenshotAppId, targetHwnd);
             return;
         }
 
@@ -170,10 +185,12 @@ public partial class MainWindow
         using var job = new CancellationTokenSource();
         _job = job;
         var token = job.Token;
+        bool includeImage = kind is InputKind.AskWithScreenshot or InputKind.Screenshot;
         _screenshotSession = kind == InputKind.Screenshot;
-        _usingHotkey = kind is InputKind.Hotkey or InputKind.Screenshot;
+        _usingHotkey = kind is InputKind.AskNoScreenshot or InputKind.AskWithScreenshot or InputKind.Screenshot;
+        _shortcuts.VoiceRecordingActive = kind != InputKind.Compose;
         string question = Draft.Text.Trim();
-        byte[]? image = kind == InputKind.Compose ? _attachment : screenshot;
+        byte[]? image = kind == InputKind.Compose ? _attachment : (includeImage ? screenshot : null);
         var prefs = _prefs;
         bool streaming = false;
         ChatBlock? block = null;
@@ -182,13 +199,18 @@ public partial class MainWindow
         {
             if (kind != InputKind.Compose)
             {
-                // CaptureAsync records the foreground HWND synchronously, before any overlay or UI changes.
-                Task<byte[]>? capture = kind == InputKind.Hotkey ? WindowCapture.CaptureAsync(prefs.Quality, token) : null;
+                // Only capture the original foreground HWND when explicitly requested (AskWithScreenshot).
+                Task<byte[]>? capture = kind == InputKind.AskWithScreenshot
+                    ? WindowCapture.CaptureAsync(prefs.Quality, token, targetHwnd)
+                    : null;
                 _release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 _recorder = new MicrophoneRecorder();
-                SetPhase(PetState.Loading, kind == InputKind.Screenshot ? "Selection captured. Preparing microphone…" : "");
+                SetPhase(PetState.Loading, kind == InputKind.Screenshot
+                    ? "Selection captured. Preparing microphone…"
+                    : includeImage ? "Capturing active window. Preparing microphone…" : "Preparing microphone…");
                 _recorder.Start(prefs.Microphone);
                 if (_usingHotkey) _petAnswer = "";
+                _recording.TryMarkListening();
                 SetPhase(PetState.Listening, ListeningHint());
                 ScreenshotMicrophoneReady();
                 try
@@ -200,12 +222,13 @@ public partial class MainWindow
                     throw new InvalidOperationException("Recording stopped after 175 seconds. Try a shorter question.");
                 }
                 _release = null;
-                _voiceHook.ScreenshotListening = false;
+                _shortcuts.ScreenshotListening = false;
+                _recording.TryMarkTranscribing();
                 var stopping = _recorder.StopAsync();
                 SetPhase(PetState.Transcribing);
                 audio = await stopping;
                 token.ThrowIfCancellationRequested();
-                if (capture != null) image = await capture;
+                if (capture != null && includeImage) image = await capture;
                 question = await _whisper.TranscribeAsync(audio, prefs.ModelFile, prefs.Language, token);
                 token.ThrowIfCancellationRequested();
                 Array.Clear(audio);
@@ -227,8 +250,9 @@ public partial class MainWindow
                 _pet.Dismiss();
             }
 
+            _recording.TryMarkProcessing();
             SetPhase(PetState.Thinking, $"Waiting for {AssistantName}…");
-            block = AddQuestion(question, image, prefs.Model);
+            block = AddQuestion(question, includeImage || kind == InputKind.Compose ? image : null, prefs.Model);
             streaming = true;
             var progress = new Progress<string>(text =>
             {
@@ -243,7 +267,7 @@ public partial class MainWindow
                 _petAnswer = text;
                 _pet.Present(PetState.Responding, _prefs.ReadAloud ? "" : text);
             });
-            var answer = await _route.AskAsync(prefs, [.. _context], question, image, progress, token);
+            var answer = await _route.AskAsync(prefs, [.. _context], question, includeImage || kind == InputKind.Compose ? image : null, progress, token);
             streaming = false;
             token.ThrowIfCancellationRequested();
             var turn = new Turn(question, answer, prefs.Model, prefs.Endpoint, DateTimeOffset.Now);
@@ -271,6 +295,10 @@ public partial class MainWindow
         {
             streaming = false;
             bool cancelled = token.IsCancellationRequested;
+            if (cancelled && kind == InputKind.Screenshot && ReferenceEquals(_attachment, screenshot))
+                SetAttachment(null);
+            if (cancelled)
+                image = null;
             var message = cancelled ? "Stopped" : Describe(ex);
             if (block != null)
             {
@@ -297,7 +325,9 @@ public partial class MainWindow
             _pet.SetMicrophoneMeter(null);
             if (audio != null) Array.Clear(audio);
             _release = null;
-            _voiceHook.ScreenshotListening = false;
+            _shortcuts.ScreenshotListening = false;
+            _shortcuts.VoiceRecordingActive = false;
+            _recording.Reset();
             _job = null;
             _usingHotkey = false;
             _screenshotSession = false;
@@ -308,6 +338,7 @@ public partial class MainWindow
 
     private void Cancel()
     {
+        _recording.Cancel();
         _job?.Cancel();
         _voiceCts?.Cancel();
         if (!_quitting && _usingHotkey) _pet.Dismiss();

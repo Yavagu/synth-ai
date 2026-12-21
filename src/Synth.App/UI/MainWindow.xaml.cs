@@ -23,14 +23,13 @@ public partial class MainWindow : ShellWindow, IDisposable
 {
     private readonly OmniRoute _route = new();
     private readonly HistoryStore _history = new();
-    private readonly HoldHotkey _shortcut = new();
-    private readonly HoldHotkey _screenshotShortcut = new();
+    private readonly RecordingStateMachine _recording = new();
     private readonly LocalWhisper _whisper = new();
     private readonly SpeechOutput _speech = new();
     private readonly PetWindow _pet = new();
     private readonly BrowserSession _browser = new();
     private readonly Forms.Control _shortcutDispatch = new();
-    private readonly ShortcutHook _voiceHook;
+    private readonly ShortcutManager _shortcuts;
     private readonly StatusDock _voiceDock;
     private readonly ModeDock _modeDock;
     private readonly CancellationTokenSource _lifetime = new();
@@ -38,7 +37,8 @@ public partial class MainWindow : ShellWindow, IDisposable
     private readonly Forms.NotifyIcon _tray = new();
     private readonly Forms.ContextMenuStrip _menu = new();
     private readonly Forms.ToolStripMenuItem _stopMenu = new("Stop");
-    private readonly Forms.ToolStripMenuItem _pauseMenu = new("Pause shortcut") { CheckOnClick = true };
+    private readonly Forms.ToolStripMenuItem _pauseMenu = new("Pause shortcuts") { CheckOnClick = true };
+    private readonly Forms.ToolStripMenuItem _captureMenu = new("Capture screenshot");
     private readonly Forms.ToolStripMenuItem _updateMenu = new("Update Synth") { Visible = false };
     private Preferences _prefs = new();
     private SettingsWindow? _settings;
@@ -50,17 +50,20 @@ public partial class MainWindow : ShellWindow, IDisposable
     private int _queryId;
     private bool _registered;
     private bool _snipping;
-    private const string ScreenshotShortcut = "Ctrl+Alt+S";
 
     public MainWindow()
     {
         InitializeComponent();
         _ = _shortcutDispatch.Handle;
-        _voiceHook = new ShortcutHook(_shortcutDispatch, Synth.Core.Trigger.RightShift,
-            (gesture, target) => Dispatcher.BeginInvoke(() => OnVoiceGesture(gesture, target)));
+        _shortcuts = new ShortcutManager(_shortcutDispatch);
+        _shortcuts.ChordPressed += OnShortcutEvent;
+        _shortcuts.ChordHoldPromoted += OnShortcutHoldPromoted;
+        _shortcuts.ChordReleased += OnShortcutReleased;
+        _shortcuts.HookGesture += (gesture, target) => Dispatcher.BeginInvoke(() => OnVoiceGesture(gesture, target));
+        _shortcuts.DockNavigationKey += nav => Dispatcher.BeginInvoke(() => OnDockNavigationKey(nav));
         _voiceDock = new StatusDock(() => _prefs, SaveDockPosition, ShowVoiceError, RetryVoicePaste)
         { ContextMenuStrip = _menu };
-        _modeDock = new ModeDock(() => _prefs, ActivateVoiceMode, ToggleVoiceModeDock)
+        _modeDock = new ModeDock(() => _prefs, ActivateVoiceMode, HideVoiceModeDock)
         { ContextMenuStrip = _menu };
         StateChanged += (_, _) =>
         {
@@ -70,9 +73,6 @@ public partial class MainWindow : ShellWindow, IDisposable
             Mascot.Visibility = WindowState == WindowState.Minimized ? Visibility.Collapsed : Visibility.Visible;
         };
         _noticeTimer.Tick += (_, _) => HideNotice();
-        _shortcut.Pressed += OnPressed;
-        _shortcut.Released += () => { if (_usingHotkey && !_screenshotSession) _release?.TrySetResult(); };
-        _screenshotShortcut.Pressed += () => _ = CaptureScreenshotAsync();
         _pet.CopyRequested += () => _ = CopyAsync(_petAnswer, true);
         _pet.ReplayRequested += () => Read(_petAnswer, true);
         _pet.PauseRequested += () => _ = ToggleBrowserSpeechAsync();
@@ -93,7 +93,8 @@ public partial class MainWindow : ShellWindow, IDisposable
         _menu.Items.Add("Settings", null, (_, _) => Settings());
         _menu.Items.Add("Voiceline modes in Settings", null, (_, _) => Settings(voiceline: true));
         _menu.Items.Add("Account setup", null, (_, _) => ShowSetup());
-        _menu.Items.Add("Capture screenshot (Ctrl+Alt+S)", null, (_, _) => _ = CaptureScreenshotAsync());
+        _captureMenu.Click += (_, _) => _ = CaptureScreenshotAsync();
+        _menu.Items.Add(_captureMenu);
         _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add(_stopMenu);
         _stopMenu.Click += (_, _) => Cancel();
@@ -118,14 +119,12 @@ public partial class MainWindow : ShellWindow, IDisposable
         string? error = null;
         try { _prefs = Preferences.Load(); }
         catch { error = "Couldn't read settings. Review the defaults before saving."; }
-        _voiceHook.Key = _prefs.VoicelineKey;
-        _voiceHook.DockKey = _prefs.ModeDockKey;
+        _pauseMenu.Checked = _prefs.ShortcutsPaused;
         SetVoiceStage(Stage.Idle, "Ready");
         RefreshVoiceModeDock();
-        try { _shortcut.Register(_prefs.Hotkey); _registered = true; }
-        catch (Exception ex) { error = ex.Message; }
-        try { _screenshotShortcut.Register(ScreenshotShortcut); }
-        catch (Exception ex) { error = (error == null ? "" : error + "\n") + "Screenshot shortcut: " + ex.Message; }
+        var regErrors = _shortcuts.ApplyPreferences(_prefs, _pauseMenu.Checked);
+        _registered = !_pauseMenu.Checked && _shortcuts.RegisteredCount > 0;
+        if (regErrors.Count > 0) error = (error == null ? "" : error + "\n") + string.Join("\n", regErrors);
         ApplyView();
         UpdateControls();
         if (setup || !_prefs.Configured || !Directory.Exists(Path.Combine(Preferences.Home, "Chrome", "Default")))
@@ -221,9 +220,7 @@ public partial class MainWindow : ShellWindow, IDisposable
         _noticeTimer.Stop();
         Cancel();
         _recorder?.Dispose();
-        _shortcut.Dispose();
-        _screenshotShortcut.Dispose();
-        _voiceHook.Dispose();
+        _shortcuts.Dispose();
         _voiceDock.Dispose();
         _modeDock.Dispose();
         DisposeVoiceSounds();
@@ -286,51 +283,95 @@ public partial class MainWindow : ShellWindow, IDisposable
         Sound.Foreground = Paint(_prefs.ReadAloud ? "Accent" : "Subtle");
         Sound.ToolTip = _prefs.ReadAloud ? "Turn off read aloud" : "Turn on read aloud";
         _pet.Configure(_prefs.PetScale, _prefs.PetEnabled, _prefs.HidePetFromCapture);
-        Keycaps.Children.Clear();
-        foreach (var key in _prefs.Hotkey.Split('+', StringSplitOptions.TrimEntries))
+        ShortcutList.Children.Clear();
+        AddShortcutRow("Dictate into focused app", _prefs.DictateHotkey);
+        AddShortcutRow("Ask AI (voice only)", _prefs.AskHotkey);
+        AddShortcutRow("Ask AI + active window", _prefs.AskWithScreenshotHotkey);
+        if (!string.IsNullOrWhiteSpace(_prefs.ModeDockHotkey))
+            AddShortcutRow("Toggle mode dock", _prefs.ModeDockHotkey);
+        CaptureShortcutLabel.Text = ShortcutCatalog.FormatKeycaps(_prefs.ScreenshotHotkey);
+        _captureMenu.Text = string.IsNullOrWhiteSpace(_prefs.ScreenshotHotkey)
+            ? "Capture screenshot"
+            : $"Capture screenshot ({_prefs.ScreenshotHotkey})";
+        ShortcutHint.Visibility = ShowIf(_registered && !_pauseMenu.Checked);
+        HistoryHint.Text = _prefs.SaveHistory ? "No conversations yet" : "History is off";
+        string trayHint = _pauseMenu.Checked || !_registered
+            ? "Synth · Shortcuts paused"
+            : $"Synth · {_prefs.AskHotkey} / {_prefs.DictateHotkey}";
+        _tray.Text = trayHint[..Math.Min(63, trayHint.Length)];
+    }
+
+    private void AddShortcutRow(string label, string gesture)
+    {
+        if (string.IsNullOrWhiteSpace(gesture)) return;
+        var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
+        var caps = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        foreach (var key in gesture.Split('+', StringSplitOptions.TrimEntries))
         {
-            Keycaps.Children.Add(new Border
+            caps.Children.Add(new Border
             {
                 Background = Paint("Panel"), BorderBrush = Paint("Line"), CornerRadius = new CornerRadius(5),
                 BorderThickness = new Thickness(1, 1, 1, 2), Padding = new Thickness(6, 2, 6, 2),
                 Margin = new Thickness(2, 0, 2, 0), Child = new TextBlock
                 {
-                    Text = key, FontSize = 12, FontFamily = new FontFamily("Consolas")
+                    Text = key, FontSize = 11.5, FontFamily = new FontFamily("Consolas")
                 }
             });
         }
-        ShortcutHint.Visibility = ShowIf(_registered && !_pauseMenu.Checked);
-        HistoryHint.Text = _prefs.SaveHistory ? "No conversations yet" : "History is off";
-        string trayHint = _pauseMenu.Checked || !_registered ? "Synth · Shortcut paused" : $"Synth · Hold {_prefs.Hotkey}";
-        _tray.Text = trayHint[..Math.Min(63, trayHint.Length)];
+        DockPanel.SetDock(caps, Dock.Right);
+        row.Children.Add(caps);
+        row.Children.Add(new TextBlock
+        {
+            Text = label, Foreground = Paint("Ink"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center
+        });
+        ShortcutList.Children.Add(row);
     }
 
     private bool HasModel => File.Exists(string.IsNullOrWhiteSpace(_prefs.ModelFile) ? LocalWhisper.DefaultModelPath : _prefs.ModelFile);
 
     private void ToggleShortcut()
     {
-        if (_pauseMenu.Checked)
+        bool paused = _pauseMenu.Checked;
+        try
         {
-            _shortcut.Unregister();
+            var next = _prefs with { ShortcutsPaused = paused };
+            next.Save();
+            _prefs = next;
+        }
+        catch { }
+
+        if (paused)
+        {
+            _shortcuts.ApplyPreferences(_prefs, paused: true);
             if (_usingHotkey) Cancel();
             _registered = false;
         }
         else
         {
-            try { _shortcut.Register(_prefs.Hotkey); _registered = true; }
-            catch (Exception ex) { _pauseMenu.Checked = true; Notify(ex.Message, true); }
+            var errors = _shortcuts.ApplyPreferences(_prefs, paused: false);
+            _registered = _shortcuts.RegisteredCount > 0;
+            if (errors.Count > 0) Notify(string.Join("\n", errors), true);
         }
         ApplyView();
     }
 
     private void ApplySettings(Preferences updated)
     {
+        var conflicts = ShortcutCatalog.FindConflicts(updated).Where(c => !c.IsWarning).ToList();
+        if (conflicts.Count > 0)
+            throw new ArgumentException(string.Join(" ", conflicts.Select(c => c.Message)));
+
         var previous = _prefs;
-        if (!_pauseMenu.Checked)
+        _pauseMenu.Checked = updated.ShortcutsPaused;
+        var regErrors = _shortcuts.ApplyPreferences(updated, updated.ShortcutsPaused);
+        if (regErrors.Count > 0 && !updated.ShortcutsPaused)
         {
-            _shortcut.Register(updated.Hotkey);
-            _registered = true;
+            _shortcuts.ApplyPreferences(previous, previous.ShortcutsPaused);
+            _pauseMenu.Checked = previous.ShortcutsPaused;
+            throw new InvalidOperationException(string.Join("\n", regErrors));
         }
+
+        _registered = !updated.ShortcutsPaused && _shortcuts.RegisteredCount > 0;
         try
         {
             if (updated.RunOnLogin || previous.RunOnLogin) updated.ApplyLogin();
@@ -338,14 +379,13 @@ public partial class MainWindow : ShellWindow, IDisposable
         }
         catch
         {
-            if (!_pauseMenu.Checked) _shortcut.Register(previous.Hotkey);
+            _shortcuts.ApplyPreferences(previous, previous.ShortcutsPaused);
+            _pauseMenu.Checked = previous.ShortcutsPaused;
             if (updated.RunOnLogin || previous.RunOnLogin) previous.ApplyLogin();
             throw;
         }
         _prefs = updated;
         if (updated.AutoInstallUpdates && !previous.AutoInstallUpdates) _ = CheckUpdatesAsync(false);
-        _voiceHook.Key = updated.VoicelineKey;
-        _voiceHook.DockKey = updated.ModeDockKey;
         _voicePipeRevision++;
         SetVoiceStage(Stage.Idle, "Ready");
         RefreshVoiceModeDock();
@@ -444,8 +484,9 @@ public partial class MainWindow : ShellWindow, IDisposable
         {
             if (ModelPopup.IsOpen) ModelPopup.IsOpen = false;
             else if (_compactHistoryOpen) { CloseCompactHistory(); HistoryToggle.Focus(); }
-            else if (_job != null || _speaking) Cancel();
-            else HideNotice();
+            else if (_modeDock.IsKeyboardActive && _modeDock.HandleEscapeLayer()) { _shortcuts.ModeDockListening = _modeDock.IsKeyboardActive; }
+            else if (_job != null || _voiceBusy || _speaking) Cancel();
+            else if (Notice.Visibility == Visibility.Visible) HideNotice();
             e.Handled = true;
         }
         else if (Keyboard.Modifiers == ModifierKeys.Control)

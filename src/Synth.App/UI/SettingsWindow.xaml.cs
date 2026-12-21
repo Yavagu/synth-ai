@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using Synth.Audio;
 using Synth.Services;
@@ -17,7 +18,7 @@ public partial class SettingsWindow : ShellWindow
     private readonly Func<Task> _installUpdate;
     private readonly Func<bool> _hasUpdate;
     private CancellationTokenSource? _download;
-    private bool _playing, _forget;
+    private bool _playing, _forget, _loadingShortcuts;
     internal bool GeminiSetupRequested { get; private set; }
     internal bool AccountSetupRequested { get; private set; }
     private string _path;
@@ -42,7 +43,19 @@ public partial class SettingsWindow : ShellWindow
         WhisperFallbackBox.IsChecked = current.WhisperFallback;
         TemporaryChatBox.IsChecked = current.ChatGptTemporaryChat;
         PromptInWebBox.IsChecked = current.IncludePromptInWeb;
-        HotkeyBox.Text = current.Hotkey;
+        _loadingShortcuts = true;
+        ShortcutPresetBox.ItemsSource = new[] { "Standard", "Minimal", "Classic" };
+        ShortcutPresetBox.SelectedIndex = (int)current.ShortcutPreset;
+        PauseShortcutsBox.IsChecked = current.ShortcutsPaused;
+        DictateKeyBox.Text = current.DictateHotkey;
+        AskKeyBox.Text = current.AskHotkey;
+        HotkeyBox.Text = current.AskWithScreenshotHotkey;
+        ScreenshotKeyBox.Text = current.ScreenshotHotkey;
+        ModeDockKeyBox.Text = current.ModeDockHotkey;
+        CancelKeyBox.Text = current.CancelHotkey;
+        HoldThresholdSlider.Value = current.HoldThresholdMs;
+        SingleKeyDictationBox.IsChecked = current.EnableSingleKeyDictation;
+        _loadingShortcuts = false;
         QualitySlider.Value = current.Quality;
         PetSize.Value = current.PetScale;
         ShowPet.IsChecked = current.PetEnabled;
@@ -65,15 +78,15 @@ public partial class SettingsWindow : ShellWindow
         Populate(VoiceBox, "Automatic", SpeechOutput.GetVoices, current.Voice);
         VoicelineServiceBox.ItemsSource = new[] { "ChatGPT", "Gemini" };
         VoicelineServiceBox.SelectedIndex = (int)current.VoicelineService;
-        VoicelineKeyBox.Text = current.VoicelineKey switch
+        VoicelineKeyBox.ItemsSource = new[] { "Right Shift", "Left Shift", "Right Alt", "Left Alt" };
+        VoicelineKeyBox.SelectedIndex = current.VoicelineKey switch
         {
-            Synth.Core.Trigger.LeftShift => "Left Shift",
-            Synth.Core.Trigger.RightAlt => "Right Alt",
-            Synth.Core.Trigger.LeftAlt => "Left Alt",
-            _ => "Right Shift"
+            Synth.Core.Trigger.LeftShift => 1,
+            Synth.Core.Trigger.RightAlt => 2,
+            Synth.Core.Trigger.LeftAlt => 3,
+            _ => 0
         };
-        ModeDockBox.ItemsSource = new[] { "Right Ctrl + Right Shift", "Any Ctrl + Shift" };
-        ModeDockBox.SelectedIndex = (int)current.ModeDockKey;
+        UpdateShortcutValidation();
         PipeModeBox.Items.Add("Off");
         PipeModeBox.Items.Add("Conversation");
         foreach (var index in current.SlotOrder()) PipeModeBox.Items.Add(current.SlotName(index));
@@ -278,7 +291,19 @@ public partial class SettingsWindow : ShellWindow
                 WhisperFallback = WhisperFallbackBox.IsChecked == true,
                 ChatGptTemporaryChat = TemporaryChatBox.IsChecked == true,
                 IncludePromptInWeb = PromptInWebBox.IsChecked == true,
-                Hotkey = HotkeyBox.Text.Trim(), Quality = (int)QualitySlider.Value,
+                Hotkey = string.IsNullOrWhiteSpace(HotkeyBox.Text) ? ShortcutCatalog.DefaultAskWithScreenshot : HotkeyBox.Text.Trim(),
+                ShortcutSchemaVersion = Preferences.CurrentShortcutSchemaVersion,
+                ShortcutPreset = (ShortcutPreset)Math.Clamp(ShortcutPresetBox.SelectedIndex, 0, 2),
+                DictateHotkey = DictateKeyBox.Text.Trim(),
+                AskHotkey = AskKeyBox.Text.Trim(),
+                AskWithScreenshotHotkey = HotkeyBox.Text.Trim(),
+                ScreenshotHotkey = ScreenshotKeyBox.Text.Trim(),
+                ModeDockHotkey = ModeDockKeyBox.Text.Trim(),
+                CancelHotkey = string.IsNullOrWhiteSpace(CancelKeyBox.Text) ? ShortcutCatalog.DefaultCancel : CancelKeyBox.Text.Trim(),
+                HoldThresholdMs = (int)HoldThresholdSlider.Value,
+                EnableSingleKeyDictation = SingleKeyDictationBox.IsChecked == true,
+                ShortcutsPaused = PauseShortcutsBox.IsChecked == true,
+                Quality = (int)QualitySlider.Value,
                 Language = LanguageBox.SelectedItem as string ?? "Auto", Microphone = Selected(DeviceBox),
                 Voice = Selected(VoiceBox), ModelFile = _path, ReadAloud = ReadAloudBox.IsChecked == true,
                 AutoCopy = AutoCopyBox.IsChecked == true, SaveHistory = HistoryBox.IsChecked == true,
@@ -289,8 +314,7 @@ public partial class SettingsWindow : ShellWindow
                 CloseToTray = TrayBox.IsChecked == true,
                 AutoInstallUpdates = AutoUpdateBox.IsChecked == true,
                 VoicelineService = (Provider)Math.Clamp(VoicelineServiceBox.SelectedIndex, 0, 1),
-                VoicelineKey = ParseTrigger(VoicelineKeyBox.Text),
-                ModeDockKey = (ModeDockShortcut)Math.Clamp(ModeDockBox.SelectedIndex, 0, 1),
+                VoicelineKey = ParseTrigger(VoicelineKeyBox.SelectedItem as string ?? "Right Shift"),
                 PipeMode = PipeModeBox.SelectedIndex switch
                 {
                     1 => Preferences.Conversation,
@@ -307,6 +331,138 @@ public partial class SettingsWindow : ShellWindow
             DialogResult = true;
         }
         catch (Exception ex) { Error(ex.Message); }
+    }
+
+    private void OnPresetChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingShortcuts || ShortcutPresetBox.SelectedIndex < 0) return;
+        var preset = (ShortcutPreset)Math.Clamp(ShortcutPresetBox.SelectedIndex, 0, 2);
+        ApplyShortcutDraft(ShortcutCatalog.ApplyPreset(_current, preset));
+    }
+
+    private void ResetShortcuts(object sender, RoutedEventArgs e)
+    {
+        _loadingShortcuts = true;
+        ShortcutPresetBox.SelectedIndex = (int)ShortcutPreset.Standard;
+        _loadingShortcuts = false;
+        ApplyShortcutDraft(ShortcutCatalog.ApplyPreset(_current, ShortcutPreset.Standard));
+    }
+
+    private void ApplyShortcutDraft(Preferences p)
+    {
+        _loadingShortcuts = true;
+        DictateKeyBox.Text = p.DictateHotkey;
+        AskKeyBox.Text = p.AskHotkey;
+        HotkeyBox.Text = p.AskWithScreenshotHotkey;
+        ScreenshotKeyBox.Text = p.ScreenshotHotkey;
+        ModeDockKeyBox.Text = p.ModeDockHotkey;
+        CancelKeyBox.Text = p.CancelHotkey;
+        HoldThresholdSlider.Value = p.HoldThresholdMs;
+        SingleKeyDictationBox.IsChecked = p.EnableSingleKeyDictation;
+        _loadingShortcuts = false;
+        UpdateShortcutValidation();
+    }
+
+    private void ClearShortcut(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string name }) return;
+        if (name == "CancelKeyBox") CancelKeyBox.Text = ShortcutCatalog.DefaultCancel;
+        else if (FindName(name) is TextBox box) box.Text = "";
+        UpdateShortcutValidation();
+    }
+
+    private void CaptureShortcutKey(object sender, KeyEventArgs e)
+    {
+        if (sender is not TextBox box) return;
+        if (e.Key is Key.Tab) return; // Keep Tab working for accessibility navigation.
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)
+        {
+            e.Handled = true;
+            return;
+        }
+        var mods = Keyboard.Modifiers;
+        var parts = new List<string>(4);
+        if ((mods & ModifierKeys.Control) != 0) parts.Add("Ctrl");
+        if ((mods & ModifierKeys.Alt) != 0) parts.Add("Alt");
+        if ((mods & ModifierKeys.Shift) != 0) parts.Add("Shift");
+        if ((mods & ModifierKeys.Windows) != 0) parts.Add("Win");
+        string keyName = key switch
+        {
+            Key.Escape => "Esc",
+            Key.Return => "Enter",
+            Key.Back => "Backspace",
+            Key.OemComma => ",",
+            Key.OemPeriod => ".",
+            Key.OemMinus => "-",
+            Key.OemPlus => "+",
+            Key.OemQuestion => "/",
+            Key.OemSemicolon => ";",
+            Key.OemTilde => "`",
+            Key.OemOpenBrackets => "[",
+            Key.OemCloseBrackets => "]",
+            Key.OemPipe => "\\",
+            Key.OemQuotes => "'",
+            >= Key.D0 and <= Key.D9 => ((int)(key - Key.D0)).ToString(),
+            _ => key.ToString()
+        };
+        parts.Add(keyName);
+        string combo = string.Join('+', parts);
+        if (ShortcutCatalog.TryParse(combo, out var parsed, out _))
+        {
+            box.Text = parsed.Canonical;
+            e.Handled = true;
+        }
+    }
+
+    private void OnShortcutTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_loadingShortcuts) UpdateShortcutValidation();
+    }
+
+    private Preferences BuildShortcutDraft() => _current with
+    {
+        DictateHotkey = DictateKeyBox.Text.Trim(),
+        AskHotkey = AskKeyBox.Text.Trim(),
+        AskWithScreenshotHotkey = HotkeyBox.Text.Trim(),
+        ScreenshotHotkey = ScreenshotKeyBox.Text.Trim(),
+        ModeDockHotkey = ModeDockKeyBox.Text.Trim(),
+        CancelHotkey = string.IsNullOrWhiteSpace(CancelKeyBox.Text) ? ShortcutCatalog.DefaultCancel : CancelKeyBox.Text.Trim()
+    };
+
+    private void UpdateShortcutValidation()
+    {
+        if (ShortcutConflictText == null) return;
+        var draft = BuildShortcutDraft();
+        var conflicts = ShortcutCatalog.FindConflicts(draft);
+        var errors = conflicts.Where(c => !c.IsWarning).ToList();
+        var warnings = conflicts.Where(c => c.IsWarning).Select(c => c.Message).ToList();
+
+        var altGrKeys = ShortcutCatalog.Definitions
+            .Where(d => d.GlobalChord)
+            .Select(d => ShortcutCatalog.GetBinding(draft, d.Action))
+            .Where(ShortcutCatalog.MayConflictWithAltGr)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (altGrKeys.Count > 0)
+            warnings.Add($"Note: {string.Join(", ", altGrKeys)} may overlap with AltGr on some international keyboard layouts.");
+
+        if (errors.Count > 0)
+        {
+            ShortcutConflictText.Text = string.Join(" ", errors.Select(e => e.Message));
+            ShortcutConflictText.Foreground = (Brush)FindResource("Danger");
+            ShortcutConflictText.Visibility = Visibility.Visible;
+        }
+        else if (warnings.Count > 0)
+        {
+            ShortcutConflictText.Text = string.Join(" ", warnings);
+            ShortcutConflictText.Foreground = (Brush)FindResource("Accent");
+            ShortcutConflictText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            ShortcutConflictText.Visibility = Visibility.Collapsed;
+        }
     }
 
     private static Synth.Core.Trigger ParseTrigger(string value) =>
