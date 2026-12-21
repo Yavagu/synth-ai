@@ -33,9 +33,25 @@ public partial class MainWindow
         ChatBlock? block = null;
         try
         {
-            string? appId = prefs.Mode != SynthMode.ChatGPT ? null :
-                kind == InputKind.AskWithScreenshot ? WindowCapture.ForegroundAppId(targetHwnd) :
-                kind == InputKind.Screenshot ? screenshotAppId : null;
+            string? appId = null;
+            if (prefs.Mode == SynthMode.ChatGPT)
+            {
+                if (kind == InputKind.AskNoScreenshot)
+                {
+                    try { appId = WindowCapture.ForegroundAppId(targetHwnd); }
+                    catch (InvalidOperationException) { appId = null; }
+                }
+                else if (kind == InputKind.AskWithScreenshot)
+                {
+                    appId = WindowCapture.ForegroundAppId(targetHwnd);
+                }
+                else if (kind == InputKind.Screenshot)
+                {
+                    appId = screenshotAppId;
+                }
+            }
+            // If no app window is focused (e.g. desktop), use a temporary chat for voice-only queries.
+            bool forceTemp = kind == InputKind.AskNoScreenshot && appId == null;
             AppChat? appChat = appId == null ? null : AppChatStore.Get(appId);
             if (kind == InputKind.Compose && prefs.Mode == SynthMode.ChatGPT &&
                 AppChatStore.ForLocalChat(_chatId) is { } selected)
@@ -56,7 +72,7 @@ public partial class MainWindow
                     ? "Selection captured. Preparing microphone…"
                     : includeImage ? "Capturing active window. Preparing microphone…" : "Preparing microphone…");
                 _recording.TryMarkListening();
-                question = await BrowserTranscribeAsync(prefs, token, appId, appChat?.Url);
+                question = await BrowserTranscribeAsync(prefs, token, appId, appChat?.Url, forceTemp);
                 if (capture != null && includeImage) image = await capture;
                 if (!_usingHotkey)
                 {
@@ -83,7 +99,7 @@ public partial class MainWindow
             SetPhase(PetState.Thinking, $"Waiting for {AssistantName}…");
             byte[]? sentImage = includeImage || kind == InputKind.Compose ? image : null;
             block = AddQuestion(question, sentImage, AssistantName);
-            var answer = await AskBrowserAsync(question, sentImage, prefs, token, channel, appId, appChat);
+            var answer = await AskBrowserAsync(question, sentImage, prefs, token, channel, appId, appChat, forceTemp);
             token.ThrowIfCancellationRequested();
             var turn = new Turn(question, answer, prefs.Mode.ToString(), prefs.Mode.ToString(),
                 DateTimeOffset.Now);
@@ -151,7 +167,7 @@ public partial class MainWindow
         prefs.Mode == SynthMode.Gemini ? Provider.Gemini : Provider.ChatGPT;
 
     private async Task<string> BrowserTranscribeAsync(Preferences prefs, CancellationToken ct,
-        string? appId, string? appChat)
+        string? appId, string? appChat, bool forceTemporaryChat = false)
     {
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _release = release;
@@ -196,7 +212,7 @@ public partial class MainWindow
         try
         {
             await _browser.Open(prefs.ShowBrowser ? View.Visible : View.Hidden, service, ct,
-                temporaryChat: shared && appId != null ? false : shared ? prefs.ChatGptTemporaryChat : true);
+                temporaryChat: shared && appId != null ? false : shared ? (forceTemporaryChat || prefs.ChatGptTemporaryChat) : true);
             var readiness = await _browser.Send("ready", ct, 20, clearDraft: true, channel: channel);
             if (readiness.Microphone == "denied")
                 throw new InvalidOperationException(
@@ -272,13 +288,14 @@ public partial class MainWindow
     }
 
     private async Task<string> AskBrowserAsync(string question, byte[]? image, Preferences prefs,
-        CancellationToken ct, string channel, string? appId, AppChat? appChat)
+        CancellationToken ct, string channel, string? appId, AppChat? appChat, bool forceTemporaryChat = false)
     {
         var service = BrowserProvider(prefs);
+        bool temporaryChat = appId == null && (forceTemporaryChat || prefs.ChatGptTemporaryChat);
         await _browser.Open(prefs.ShowBrowser ? View.Visible : View.Hidden, service, ct,
-            temporaryChat: appId == null && prefs.ChatGptTemporaryChat);
+            temporaryChat: temporaryChat);
         await _browser.Send("ready", ct, 20, clearDraft: true, channel: channel,
-            temporaryChat: appId == null && prefs.ChatGptTemporaryChat);
+            temporaryChat: temporaryChat);
         if (appId != null)
             await _browser.Send("prepareAppChat", ct, 25, channel: channel, chatUrl: appChat?.Url);
         const string concise = "Answer the user's request directly and concisely. Give only what is needed, unless more detail is requested.";
@@ -288,7 +305,7 @@ public partial class MainWindow
         var browserPrompt = instructions + "\n\nUser request:\n" + question;
         await _browser.Send("synthAskStart", ct, 25, prompt: browserPrompt, channel: channel,
             imageBase64: image == null ? null : Convert.ToBase64String(image),
-            temporaryChat: prefs.ChatGptTemporaryChat);
+            temporaryChat: temporaryChat);
 
         bool tracked = appId == null, trackFailed = false;
         async Task TrackAsync()
